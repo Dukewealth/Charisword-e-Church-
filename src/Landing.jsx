@@ -1,4 +1,4 @@
-import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';import {startSound,forget,useBlocked} from './sound.js';
+import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';import {startSound,forget,useBlocked,loud,isUnlocked} from './sound.js';
 let apiP=null;
 export function loadAPI(){if(window.YT?.Player)return Promise.resolve();if(apiP)return apiP;
  apiP=new Promise((res,rej)=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{try{prev&&prev()}catch(e){};res()};
@@ -20,16 +20,16 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
   const startDog=setTimeout(()=>{if(!dead&&live&&!prog.current.ok&&!document.hidden)fail('live-no-start')},6000);
   loadAPI().then(()=>{if(dead||!ifr.current)return;pl.current=new window.YT.Player(ifr.current,{events:{
    onReady:e=>{startSound(e.target);if(expose)window.__yt=e.target;else window.__yto=e.target},
-   onStateChange:e=>{bufAt.current=e.data===3?(bufAt.current||Date.now()):0;if(e.data===1){errN.current=0;prog.current.ok=true}const on=e.data===1;setPlaying(on);if(on)setNeedTap(false);
+   onStateChange:e=>{bufAt.current=e.data===3?(bufAt.current||Date.now()):0;if(e.data===1){errN.current=0;prog.current.ok=true}const on=e.data===1;if(on&&isUnlocked())loud(e.target);setPlaying(on);if(on)setNeedTap(false);
     if(on&&!live&&mode==='intro'&&!poll.current)poll.current=setInterval(()=>{try{const p=e.target,d=p.getDuration(),t=p.getCurrentTime(),P=prog.current;
       if(t>P.t-0.01&&t-P.max<3)P.max=Math.max(P.max,t);P.t=t;
       if(d>5&&t>=d-0.5&&P.max>=d-1.5)lift()}catch(x){}},150);
     if(e.data===0){const p=e.target;let d=0;try{d=p.getDuration()}catch(x){};
      if(live||mode==='overlay'||(d>5&&prog.current.max>=d-3))lift();
      else{window.__ytFalseEnd=(window.__ytFalseEnd||0)+1;try{p.seekTo(prog.current.max||0,true);p.playVideo()}catch(x){}}}},
-   onError:e=>{window.__ytErr=(window.__ytErr||0)+1;if(live&&fail('live-error-'+e.data))return;if([100,101,150].includes(e.data)&&fail('embed-'+e.data))return;if(errN.current++<3)setTimeout(()=>{try{const p=e.target;const t=live?undefined:p.getCurrentTime?.();p.loadVideoById({videoId,startSeconds:t||0})}catch(x){}},1500);else{setNeedTap(true);setInteractive(true)}}}})}).catch(()=>{if(!dead){setInteractive(true);}});
+   onError:e=>{window.__ytErr=(window.__ytErr||0)+1;if(live&&fail('live-error-'+e.data))return;if([100,101,150].includes(e.data)&&fail('embed-'+e.data))return;if(errN.current++<3)setTimeout(()=>{try{const p=e.target;const t=live?undefined:p.getCurrentTime?.();p.loadVideoById({videoId,startSeconds:t||0});if(isUnlocked())loud(p)}catch(x){}},1500);else{setNeedTap(true);setInteractive(true)}}}})}).catch(()=>{if(!dead){setInteractive(true);}});
   const recover=()=>{const p=pl.current;if(!p?.getPlayerState)return;window.__ytRecover=(window.__ytRecover||0)+1;
-   try{if(live){p.seekTo(p.getDuration(),true);p.playVideo()}else{const t=Math.max(p.getCurrentTime?.()||0,prog.current.max||0);p.loadVideoById({videoId,startSeconds:t})}}catch(x){}bufAt.current=Date.now()};
+   try{if(live){p.seekTo(p.getDuration(),true);p.playVideo()}else{const t=Math.max(p.getCurrentTime?.()||0,prog.current.max||0);p.loadVideoById({videoId,startSeconds:t})}if(isUnlocked())loud(p)}catch(x){}bufAt.current=Date.now()};
   const watch=setInterval(()=>{if(bufAt.current&&Date.now()-bufAt.current>8000)recover();
    const p=pl.current;if(!live&&p?.getPlayerState&&p.getPlayerState()===1&&!document.hidden){const t=p.getCurrentTime(),P=prog.current;if(P.lt===undefined||t!==P.lt){P.lt=t;P.lat=Date.now()}else if(Date.now()-P.lat>6000){P.lat=Date.now();recover()}}},1000);
   const vis=()=>{const p=pl.current;if(document.visibilityState==='visible'&&p?.playVideo&&!lifted.current){try{if(live)p.seekTo(p.getDuration(),true);p.playVideo()}catch(x){}}};
@@ -53,4 +53,4 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
    {pos==='down'&&<SoundPill/>}
   </div></div></div>}
 
-export function SoundPill({className='absolute bottom-4 right-4'}){const b=useBlocked();if(!b)return null;return <button aria-label="tap for sound" className={`sound-pill ${className} z-[5] flex items-center gap-1.5 h-8 px-3 rounded-full bg-black/60 backdrop-blur ring-1 ring-white/20 text-[11px] font-medium text-white hover:bg-black/75`}><svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6"/></svg>Tap for sound</button>}
+export function SoundPill({className='absolute bottom-4 right-4'}){const b=useBlocked();if(!b)return null;return <button aria-label="tap for sound" className={`sound-pill ${className} z-[5] flex items-center gap-2 h-10 px-4 rounded-full grad text-black text-[12px] font-semibold shadow-[0_0_24px_rgba(255,106,0,.55)] animate-pulse hover:brightness-110`}><svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6"/></svg>Tap for sound</button>}
