@@ -1,15 +1,15 @@
-import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';
+import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';import {startSound,forget,useBlocked} from './sound.js';
 let apiP=null;
-function loadAPI(){if(window.YT?.Player)return Promise.resolve();if(apiP)return apiP;
+export function loadAPI(){if(window.YT?.Player)return Promise.resolve();if(apiP)return apiP;
  apiP=new Promise((res,rej)=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{try{prev&&prev()}catch(e){};res()};
   const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.async=true;s.onerror=()=>rej(new Error('yt api blocked'));document.head.appendChild(s);
   const t=setInterval(()=>{if(window.YT?.Player){clearInterval(t);res()}},200);setTimeout(()=>{clearInterval(t);rej(new Error('yt api timeout'))},8000)});
  return apiP}
 export class FrameBoundary extends Component{state={err:false};static getDerivedStateFromError(){return{err:true}}componentDidCatch(e){console.error('Frame crashed',e);this.props.onError?.()}render(){return this.state.err?null:this.props.children}}
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-const src=(id,live,c)=>`https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1&controls=${c?1:0}&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${live?'':''}`;
+const src=(id,live,c)=>`https://www.youtube.com/embed/${id}?autoplay=1&mute=0&playsinline=1&controls=${c?1:0}&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${live?'':''}`;
 export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onDone=()=>{},onFail,expose=false}){
- const [pos,setPos]=useState(mode==='overlay'?'up':'down');const [muted,setMuted]=useState(true);const [playing,setPlaying]=useState(false);const [needTap,setNeedTap]=useState(false);const [interactive,setInteractive]=useState(false);
+ const [pos,setPos]=useState(mode==='overlay'?'up':'down');const [playing,setPlaying]=useState(false);const [needTap,setNeedTap]=useState(false);const [interactive,setInteractive]=useState(false);
  const ifr=useRef();const bufAt=useRef(0);const errN=useRef(0);const pl=useRef();const lifted=useRef(false);const poll=useRef();const prog=useRef({t:-1,at:0,max:0,ok:false});const failed=useRef(false);
  const fail=why=>{if(failed.current||lifted.current||!onFail)return false;failed.current=true;window.__ytFail=why;onFail(why);return true};
  const lift=()=>{if(lifted.current)return;lifted.current=true;clearInterval(poll.current);setPos('up');onLift();setTimeout(()=>{try{pl.current?.stopVideo?.()}catch(e){};onDone()},RM()?350:1500)};
@@ -19,7 +19,7 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
   const tap=setTimeout(()=>{if(!dead)setNeedTap(true)},3000);prog.current={t:-1,at:Date.now(),max:0,ok:false};
   const startDog=setTimeout(()=>{if(!dead&&live&&!prog.current.ok&&!document.hidden)fail('live-no-start')},6000);
   loadAPI().then(()=>{if(dead||!ifr.current)return;pl.current=new window.YT.Player(ifr.current,{events:{
-   onReady:e=>{try{e.target.mute();e.target.playVideo()}catch(x){};if(expose)window.__yt=e.target;else window.__yto=e.target},
+   onReady:e=>{startSound(e.target);if(expose)window.__yt=e.target;else window.__yto=e.target},
    onStateChange:e=>{bufAt.current=e.data===3?(bufAt.current||Date.now()):0;if(e.data===1){errN.current=0;prog.current.ok=true}const on=e.data===1;setPlaying(on);if(on)setNeedTap(false);
     if(on&&!live&&mode==='intro'&&!poll.current)poll.current=setInterval(()=>{try{const p=e.target,d=p.getDuration(),t=p.getCurrentTime(),P=prog.current;
       if(t>P.t-0.01&&t-P.max<3)P.max=Math.max(P.max,t);P.t=t;
@@ -34,13 +34,12 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
    const p=pl.current;if(!live&&p?.getPlayerState&&p.getPlayerState()===1&&!document.hidden){const t=p.getCurrentTime(),P=prog.current;if(P.lt===undefined||t!==P.lt){P.lt=t;P.lat=Date.now()}else if(Date.now()-P.lat>6000){P.lat=Date.now();recover()}}},1000);
   const vis=()=>{const p=pl.current;if(document.visibilityState==='visible'&&p?.playVideo&&!lifted.current){try{if(live)p.seekTo(p.getDuration(),true);p.playVideo()}catch(x){}}};
   document.addEventListener('visibilitychange',vis);
-  return()=>{dead=true;clearInterval(watch);document.removeEventListener('visibilitychange',vis);clearTimeout(tap);clearTimeout(startDog);clearInterval(poll.current);poll.current=null}},[videoId]);
+  return()=>{dead=true;forget(pl.current);clearInterval(watch);document.removeEventListener('visibilitychange',vis);clearTimeout(tap);clearTimeout(startDog);clearInterval(poll.current);poll.current=null}},[videoId]);
  useEffect(()=>{const key=e=>{if(e.key==='Escape'||e.key==='ArrowDown'||e.key==='PageDown'||e.key===' '||(mode==='overlay'&&e.key==='ArrowUp'))lift()};
   const wheel=e=>{if(Math.abs(e.deltaY)>25)lift()};let y0=null;
   const ts=e=>{y0=e.touches[0].clientY};const te=e=>{if(y0!=null&&y0-e.changedTouches[0].clientY>50)lift();y0=null};
   addEventListener('keydown',key);addEventListener('wheel',wheel,{passive:true});addEventListener('touchstart',ts,{passive:true});addEventListener('touchend',te,{passive:true});
   return()=>{removeEventListener('keydown',key);removeEventListener('wheel',wheel);removeEventListener('touchstart',ts);removeEventListener('touchend',te)}},[mode]);
- const toggle=()=>{const p=pl.current;if(!p?.unMute)return;muted?p.unMute():p.mute();setMuted(!muted)};
  const tapPlay=()=>{try{pl.current?.playVideo?.()}catch(e){};setInteractive(true);setNeedTap(false);setTimeout(()=>{if(!pl.current?.getPlayerState||pl.current.getPlayerState()!==1)setNeedTap(true)},2500)};
  return <div className={`curtain grad fixed inset-0 z-[60] h-[100dvh] w-screen ${pos==='up'?'curtain-up':''}`} data-mode={mode} style={{padding:'calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-top)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-right)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-bottom)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-left))'}}>
   <div className="h-full w-full">
@@ -51,5 +50,7 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
    {live&&<span className="live-badge absolute top-4 right-4 flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full grad text-black shadow-lg"><span className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-black animate-ping"/><span className="relative w-2 h-2 rounded-full bg-black"/></span>LIVE</span>}
    {mode==='overlay'&&<button onClick={lift} aria-label="close" className={`absolute top-4 ${live?'right-24':'right-4'} w-9 h-9 rounded-full bg-black/50 backdrop-blur ring-1 ring-white/20 grid place-items-center hover:bg-black/70`}>✕</button>}
    <button onClick={lift} aria-label="continue" className="chev absolute bottom-3 left-1/2 -translate-x-1/2 w-10 h-10 grid place-items-center text-white/80 hover:text-white drop-shadow"><svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M6 15l6-6 6 6"/></svg></button>
-   <div className="absolute bottom-4 right-4"><button onClick={toggle} aria-label="toggle sound" className="w-10 h-10 rounded-full bg-black/50 backdrop-blur ring-1 ring-white/20 text-sm hover:bg-black/70">{muted?'🔇':'🔊'}</button></div>
+   {pos==='down'&&<SoundPill/>}
   </div></div></div>}
+
+export function SoundPill({className='absolute bottom-4 right-4'}){const b=useBlocked();if(!b)return null;return <button aria-label="tap for sound" className={`sound-pill ${className} z-[5] flex items-center gap-1.5 h-8 px-3 rounded-full bg-black/60 backdrop-blur ring-1 ring-white/20 text-[11px] font-medium text-white hover:bg-black/75`}><svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6"/></svg>Tap for sound</button>}
