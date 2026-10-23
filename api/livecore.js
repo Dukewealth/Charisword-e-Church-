@@ -1,0 +1,31 @@
+import {CHANNEL_ID,fetchVideos} from './feed.js';
+let cache={t:0,v:null};
+const unesc=s=>{try{return JSON.parse('"'+s+'"')}catch{return s}};
+const base=()=>({live:false,videoId:null,title:null,upcoming:null,embedFallback:`https://www.youtube.com/embed/live_stream?channel=${CHANNEL_ID}`});
+async function viaApi(key){
+ const ids=(await fetchVideos()).map(v=>v.id).slice(0,15);
+ const r=await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails&id=${ids.join(',')}&key=${key}`);if(!r.ok)throw new Error('videos.list '+r.status);
+ const items=(await r.json()).items||[];
+ const live=items.find(i=>i.snippet.liveBroadcastContent==='live');
+ const up=items.filter(i=>i.snippet.liveBroadcastContent==='upcoming').sort((a,b)=>new Date(a.liveStreamingDetails?.scheduledStartTime)-new Date(b.liveStreamingDetails?.scheduledStartTime))[0];
+ const o={...base(),source:'videos.list'};
+ if(up)o.upcoming={videoId:up.id,title:up.snippet.title,scheduledStartTime:up.liveStreamingDetails?.scheduledStartTime};
+ if(live)return {...o,live:true,videoId:live.id,title:live.snippet.title,actualStartTime:live.liveStreamingDetails?.actualStartTime,concurrentViewers:live.liveStreamingDetails?.concurrentViewers};
+ return o}
+let lastSearch=0;
+async function viaSearch(key){ // 100 units: at most every 15 min
+ if(Date.now()-lastSearch<900000)return null;lastSearch=Date.now();
+ const r=await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${CHANNEL_ID}&eventType=live&type=video&maxResults=1&key=${key}`);if(!r.ok)return null;
+ const it=((await r.json()).items||[])[0];return it?{...base(),source:'search.list',live:true,videoId:it.id.videoId,title:it.snippet.title}:null}
+async function viaScrape(){
+ const r=await fetch(`https://www.youtube.com/channel/${CHANNEL_ID}/live`,{headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36','Accept-Language':'en-US,en','Cookie':'SOCS=CAI; CONSENT=YES+1'}});
+ const h=await r.text();const canon=(h.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/)||[])[1];
+ const vd=h.match(/"videoDetails":\{"videoId":"([\w-]{11})","title":"((?:[^"\\]|\\.)*)"[\s\S]{0,4000}?"isLive":(true|false)/);
+ const live=!!canon&&!/"endTimestamp":"/.test(h)&&(/"isLiveNow":true/.test(h)||(vd&&vd[3]==='true'&&vd[1]===canon)||/"text":" watching now"/.test(h));
+ return {...base(),source:'scrape',live,videoId:live?canon:null,title:live&&vd?unesc(vd[2]):null}}
+export async function fetchLive(){if(cache.v&&Date.now()-cache.t<60000)return cache.v;
+ const key=process.env.YOUTUBE_API_KEY;let v=null;
+ if(key){try{v=await viaApi(key)}catch(e){v=null}
+  if(!v||(!v.live&&!v.upcoming)){const s=await viaSearch(key).catch(()=>null);if(s)v={...(v||{}),...s}}}
+ if(!v)v=await viaScrape();
+ v.checkedAt=new Date().toISOString();cache={t:Date.now(),v};return v}

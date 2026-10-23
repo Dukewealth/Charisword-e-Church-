@@ -1,0 +1,55 @@
+import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';
+let apiP=null;
+function loadAPI(){if(window.YT?.Player)return Promise.resolve();if(apiP)return apiP;
+ apiP=new Promise((res,rej)=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{try{prev&&prev()}catch(e){};res()};
+  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.async=true;s.onerror=()=>rej(new Error('yt api blocked'));document.head.appendChild(s);
+  const t=setInterval(()=>{if(window.YT?.Player){clearInterval(t);res()}},200);setTimeout(()=>{clearInterval(t);rej(new Error('yt api timeout'))},8000)});
+ return apiP}
+export class FrameBoundary extends Component{state={err:false};static getDerivedStateFromError(){return{err:true}}componentDidCatch(e){console.error('Frame crashed',e);this.props.onError?.()}render(){return this.state.err?null:this.props.children}}
+const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const src=(id,live,c)=>`https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1&controls=${c?1:0}&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${live?'':''}`;
+export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onDone=()=>{},onFail,expose=false}){
+ const [pos,setPos]=useState(mode==='overlay'?'up':'down');const [muted,setMuted]=useState(true);const [playing,setPlaying]=useState(false);const [needTap,setNeedTap]=useState(false);const [interactive,setInteractive]=useState(false);
+ const ifr=useRef();const bufAt=useRef(0);const errN=useRef(0);const pl=useRef();const lifted=useRef(false);const poll=useRef();const prog=useRef({t:-1,at:0,max:0,ok:false});const failed=useRef(false);
+ const fail=why=>{if(failed.current||lifted.current||!onFail)return false;failed.current=true;window.__ytFail=why;onFail(why);return true};
+ const lift=()=>{if(lifted.current)return;lifted.current=true;clearInterval(poll.current);setPos('up');onLift();setTimeout(()=>{try{pl.current?.stopVideo?.()}catch(e){};onDone()},RM()?350:1500)};
+ useEffect(()=>{if(mode==='overlay'){const t=setTimeout(()=>setPos('down'),30);return()=>clearTimeout(t)}},[]);
+ // upgrade the already-rendered iframe to API control
+ useEffect(()=>{if(!videoId)return;setPlaying(false);setNeedTap(false);let dead=false;
+  const tap=setTimeout(()=>{if(!dead)setNeedTap(true)},3000);prog.current={t:-1,at:Date.now(),max:0,ok:false};
+  const startDog=setTimeout(()=>{if(!dead&&live&&!prog.current.ok&&!document.hidden)fail('live-no-start')},6000);
+  loadAPI().then(()=>{if(dead||!ifr.current)return;pl.current=new window.YT.Player(ifr.current,{events:{
+   onReady:e=>{try{e.target.mute();e.target.playVideo()}catch(x){};if(expose)window.__yt=e.target;else window.__yto=e.target},
+   onStateChange:e=>{bufAt.current=e.data===3?(bufAt.current||Date.now()):0;if(e.data===1){errN.current=0;prog.current.ok=true}const on=e.data===1;setPlaying(on);if(on)setNeedTap(false);
+    if(on&&!live&&mode==='intro'&&!poll.current)poll.current=setInterval(()=>{try{const p=e.target,d=p.getDuration(),t=p.getCurrentTime(),P=prog.current;
+      if(t>P.t-0.01&&t-P.max<3)P.max=Math.max(P.max,t);P.t=t;
+      if(d>5&&t>=d-0.5&&P.max>=d-1.5)lift()}catch(x){}},150);
+    if(e.data===0){const p=e.target;let d=0;try{d=p.getDuration()}catch(x){};
+     if(live||mode==='overlay'||(d>5&&prog.current.max>=d-3))lift();
+     else{window.__ytFalseEnd=(window.__ytFalseEnd||0)+1;try{p.seekTo(prog.current.max||0,true);p.playVideo()}catch(x){}}}},
+   onError:e=>{window.__ytErr=(window.__ytErr||0)+1;if(live&&fail('live-error-'+e.data))return;if([100,101,150].includes(e.data)&&fail('embed-'+e.data))return;if(errN.current++<3)setTimeout(()=>{try{const p=e.target;const t=live?undefined:p.getCurrentTime?.();p.loadVideoById({videoId,startSeconds:t||0})}catch(x){}},1500);else{setNeedTap(true);setInteractive(true)}}}})}).catch(()=>{if(!dead){setInteractive(true);}});
+  const recover=()=>{const p=pl.current;if(!p?.getPlayerState)return;window.__ytRecover=(window.__ytRecover||0)+1;
+   try{if(live){p.seekTo(p.getDuration(),true);p.playVideo()}else{const t=Math.max(p.getCurrentTime?.()||0,prog.current.max||0);p.loadVideoById({videoId,startSeconds:t})}}catch(x){}bufAt.current=Date.now()};
+  const watch=setInterval(()=>{if(bufAt.current&&Date.now()-bufAt.current>8000)recover();
+   const p=pl.current;if(!live&&p?.getPlayerState&&p.getPlayerState()===1&&!document.hidden){const t=p.getCurrentTime(),P=prog.current;if(P.lt===undefined||t!==P.lt){P.lt=t;P.lat=Date.now()}else if(Date.now()-P.lat>6000){P.lat=Date.now();recover()}}},1000);
+  const vis=()=>{const p=pl.current;if(document.visibilityState==='visible'&&p?.playVideo&&!lifted.current){try{if(live)p.seekTo(p.getDuration(),true);p.playVideo()}catch(x){}}};
+  document.addEventListener('visibilitychange',vis);
+  return()=>{dead=true;clearInterval(watch);document.removeEventListener('visibilitychange',vis);clearTimeout(tap);clearTimeout(startDog);clearInterval(poll.current);poll.current=null}},[videoId]);
+ useEffect(()=>{const key=e=>{if(e.key==='Escape'||e.key==='ArrowDown'||e.key==='PageDown'||e.key===' '||(mode==='overlay'&&e.key==='ArrowUp'))lift()};
+  const wheel=e=>{if(Math.abs(e.deltaY)>25)lift()};let y0=null;
+  const ts=e=>{y0=e.touches[0].clientY};const te=e=>{if(y0!=null&&y0-e.changedTouches[0].clientY>50)lift();y0=null};
+  addEventListener('keydown',key);addEventListener('wheel',wheel,{passive:true});addEventListener('touchstart',ts,{passive:true});addEventListener('touchend',te,{passive:true});
+  return()=>{removeEventListener('keydown',key);removeEventListener('wheel',wheel);removeEventListener('touchstart',ts);removeEventListener('touchend',te)}},[mode]);
+ const toggle=()=>{const p=pl.current;if(!p?.unMute)return;muted?p.unMute():p.mute();setMuted(!muted)};
+ const tapPlay=()=>{try{pl.current?.playVideo?.()}catch(e){};setInteractive(true);setNeedTap(false);setTimeout(()=>{if(!pl.current?.getPlayerState||pl.current.getPlayerState()!==1)setNeedTap(true)},2500)};
+ return <div className={`curtain grad fixed inset-0 z-[60] h-[100dvh] w-screen ${pos==='up'?'curtain-up':''}`} data-mode={mode} style={{padding:'calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-top)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-right)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-bottom)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-left))'}}>
+  <div className="h-full w-full">
+  <div className="relative h-full w-full overflow-hidden rounded-[clamp(14px,1.9vw,24px)] bg-ink" style={{containerType:'size'}}>
+   {!playing&&<div className="absolute inset-0 grid place-items-center"><span className="w-10 h-10 rounded-full border-2 border-brand/30 border-t-brand animate-spin"/></div>}
+   {videoId&&<Cover style={interactive||(mode==='overlay'&&!live)?{pointerEvents:'auto'}:undefined}><iframe key={videoId} ref={ifr} src={src(videoId,live,mode==='overlay'&&!live)} title="Charisword e-Church" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="w-full h-full border-0"/></Cover>}
+   {needTap&&!playing&&pos==='down'&&<button onClick={tapPlay} className="tap-play absolute inset-0 grid place-items-center bg-black/40"><span className="flex flex-col items-center gap-3"><span className="grad w-20 h-20 rounded-full grid place-items-center text-black text-3xl shadow-[0_0_40px_rgba(255,106,0,.6)]">▶</span><span className="text-xs tracking-widest uppercase text-white/80">Tap to play</span></span></button>}
+   {live&&<span className="live-badge absolute top-4 right-4 flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full grad text-black shadow-lg"><span className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-black animate-ping"/><span className="relative w-2 h-2 rounded-full bg-black"/></span>LIVE</span>}
+   {mode==='overlay'&&<button onClick={lift} aria-label="close" className={`absolute top-4 ${live?'right-24':'right-4'} w-9 h-9 rounded-full bg-black/50 backdrop-blur ring-1 ring-white/20 grid place-items-center hover:bg-black/70`}>✕</button>}
+   <button onClick={lift} aria-label="continue" className="chev absolute bottom-3 left-1/2 -translate-x-1/2 w-10 h-10 grid place-items-center text-white/80 hover:text-white drop-shadow"><svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M6 15l6-6 6 6"/></svg></button>
+   <div className="absolute bottom-4 right-4"><button onClick={toggle} aria-label="toggle sound" className="w-10 h-10 rounded-full bg-black/50 backdrop-blur ring-1 ring-white/20 text-sm hover:bg-black/70">{muted?'🔇':'🔊'}</button></div>
+  </div></div></div>}
