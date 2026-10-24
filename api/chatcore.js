@@ -1,20 +1,22 @@
 import {run,one,configured,kind} from './chatstore.js';import {fetchChannel,CATS} from './channelcore.js';import {fetchLive} from './livecore.js';
-export const CHANNELS=[['welcome','Welcome new brethren'],['general','Fellowship & conversation'],['prayer-requests','Share needs, we stand with you'],['testimonies','Tell what God has done'],['sunday-supergathering','Sunday SuperGathering chat'],['announcements','Official updates (read-only)']];
+export const CHANNELS=[['welcome','Welcome new brethren'],['general','Fellowship & conversation'],['prayer-requests','Share needs, we stand with you'],['testimonies','Tell what God has done'],['bible-study','Study the Word together'],['sunday-supergathering','Sunday SuperGathering fellowship'],['announcements','Official updates (read-only)']];
 const RO=new Set(['announcements']);const IDS=new Set(CHANNELS.map(c=>c[0]));
 export const BOT={uid:'bot',name:'Charisword Bot',bot:true};
 const RULES=['Honour God and one another — speak with love (Eph 4:29).','No profanity, insults or hate.','No spam, flooding or repeated messages.','No outside links except YouTube / Charisword.','Keep prayer requests respectful and confidential.','Repeated violations lead to a temporary mute.'];
 export const PINNED={welcome:'📌 Community rules:\n'+RULES.map((r,i)=>`${i+1}. ${r}`).join('\n')+'\nType /help for commands.',announcements:'📌 Official announcements from Charisword Gospel Ministry. Type /live or /schedule in #general.'};
 const BAD=/\b(f+u+c+k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|a+s+s+h+o+l+e+\w*|bastard|dick|pussy|cunt|nigg\w*|fag+\w*|whore|slut|retard\w*|damn)\b/i;
 const LINK=/(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|org|io|xyz|ru|ly|me|co|info|biz|site|link)\b/gi;const OKLINK=/(youtube\.com|youtu\.be|charisword)/i;
-const MAXK=150;const ent=t=>String(t||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const MAXK=2000;const ent=t=>String(t||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f]/g,c=>c==='\n'?'\n':'').trim();
 const err=(code,msg,extra)=>{const e=new Error(msg);e.code=code;e.extra=extra;return e};
 async function put(ch,m){const k='c:'+ch;await run([['RPUSH',k+':ids',m.id],['LTRIM',k+':ids',-MAXK,-1],['HSET',k+':m',m.id,JSON.stringify(m)],['INCR',k+':v'],['INCR','gv']]);return m}
 const botSay=(ch,text,extra={})=>put(ch,{id:id(),uid:'bot',name:BOT.name,bot:true,text,ts:Date.now(),...extra});
 export async function state(ch,v){if(!IDS.has(ch))throw err(400,'bad channel');const k='c:'+ch;const [cv,gv]=await run([['GET',k+':v'],['GET','gv']]);
  if(v!=null&&String(v)===String(cv??0))return {same:true,v:+(cv||0),gv:+(gv||0)};
- const ids=await one('LRANGE',k+':ids',-100,-1);let ms=[];if(ids.length){const raw=await one('HMGET',k+':m',...ids);ms=raw.filter(Boolean).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean)}
- ms=ms.map(m=>m.hidden?{...m,text:''}:m);return {v:+(cv||0),gv:+(gv||0),messages:ms,pinned:PINNED[ch]||null}}
+ const [ids,total]=await run([['LRANGE',k+':ids',-100,-1],['LLEN',k+':ids']]);let ms=[];if(ids.length){const raw=await one('HMGET',k+':m',...ids);ms=raw.filter(Boolean).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean)}
+ ms=ms.map(m=>m.hidden?{...m,text:''}:m);return {v:+(cv||0),gv:+(gv||0),messages:ms,more:total>ids.length,pinned:PINNED[ch]||null}}
+export async function older(ch,before){if(!IDS.has(ch))throw err(400,'bad channel');const k='c:'+ch;const all=await one('LRANGE',k+':ids',0,-1);const i=all.indexOf(String(before));if(i<=0)return {messages:[],more:false};
+ const ids=all.slice(Math.max(0,i-50),i);const raw=await one('HMGET',k+':m',...ids);const ms=raw.filter(Boolean).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean).map(m=>m.hidden?{...m,text:''}:m);return {messages:ms,more:i-50>0}}
 export async function heartbeat(u){await one('HSET','pres',u.uid,JSON.stringify({name:u.name,av:u.av||null,ts:Date.now()}));
  const all=await one('HGETALL','pres');const out=[];const now=Date.now();for(let i=0;i<all.length;i+=2){try{const p=JSON.parse(all[i+1]);if(now-p.ts<45000)out.push({uid:all[i],name:p.name,av:p.av});else if(now-p.ts>86400e3)await one('HDEL','pres',all[i])}catch(e){}}
  return {online:out}}
@@ -57,6 +59,6 @@ export async function react(u,b,ip){const ch=String(b.ch||'');if(!IDS.has(ch)||!
  await run([['HSET',k+':m',m.id,JSON.stringify(m)],['INCR',k+':v'],['INCR','gv']]);return {ok:true}}
 export async function handle(method,q,body,ip){if(!configured())throw err(503,'Chat server is not set up yet',{configured:false});
  const a=q.a;if(a==='info')return {configured:true,store:kind(),channels:CHANNELS,pinned:PINNED};
- if(a==='state')return state(q.ch,q.v);
+ if(a==='state')return state(q.ch,q.v);if(a==='older')return older(q.ch,q.before);
  if(method!=='POST')throw err(405,'POST required');const u=checkUser(body||{});
  if(a==='hb')return heartbeat(u);if(a==='join')return join(u,ip);if(a==='send')return send(u,body,ip);if(a==='react')return react(u,body,ip);throw err(400,'unknown action')}
