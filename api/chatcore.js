@@ -18,8 +18,8 @@ export async function state(ch,v){if(!IDS.has(ch))throw err(400,'bad channel');c
 export async function older(ch,before){if(!IDS.has(ch))throw err(400,'bad channel');const k='c:'+ch;const all=await one('LRANGE',k+':ids',0,-1);const i=all.indexOf(String(before));if(i<=0)return {messages:[],more:false};
  const ids=all.slice(Math.max(0,i-50),i);const raw=await one('HMGET',k+':m',...ids);const ms=raw.filter(Boolean).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean).map(m=>m.hidden?{...m,text:''}:m);return {messages:ms,more:i-50>0}}
 export async function heartbeat(u){await one('HSET','pres',u.uid,JSON.stringify({name:u.name,av:u.av||null,ts:Date.now()}));
- const all=await one('HGETALL','pres');const out=[];const now=Date.now();for(let i=0;i<all.length;i+=2){try{const p=JSON.parse(all[i+1]);if(now-p.ts<45000)out.push({uid:all[i],name:p.name,av:p.av});else if(now-p.ts>86400e3)await one('HDEL','pres',all[i])}catch(e){}}
- return {online:out}}
+ const all=await one('HGETALL','pres');const out=[],off=[];const now=Date.now();for(let i=0;i<all.length;i+=2){try{const p=JSON.parse(all[i+1]);if(now-p.ts<45000)out.push({uid:all[i],name:p.name,av:p.av});else if(now-p.ts>30*86400e3)await one('HDEL','pres',all[i]);else off.push({uid:all[i],name:p.name,av:p.av,ts:p.ts})}catch(e){}}
+ return {online:out,offline:off.sort((a,b)=>b.ts-a.ts).slice(0,100).map(({uid,name,av})=>({uid,name,av}))}}
 export function checkUser(b){const uid=String(b.uid||'');const name=clean(b.name).replace(/\s+/g,' ').slice(0,24);
  if(!/^[a-z0-9]{8,32}$/.test(uid))throw err(400,'bad uid');if(name.length<2)throw err(400,'Name must be at least 2 characters');
  if(/charisword\s*bot|admin|moderator/i.test(name)||BAD.test(name))throw err(400,'That name is not allowed');const av=typeof b.av==='string'&&/^\/[\w.-]+$/.test(b.av)?b.av:null;return {uid,name,av}}

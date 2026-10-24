@@ -109,7 +109,7 @@ export default function App(){const [active,setActive]=useState('Browse');const 
  {play&&<FrameBoundary key={play.k} onError={()=>setPlay(null)}><Landing mode="overlay" videoId={play.id} live={play.live} onDone={()=>setPlay(null)}/></FrameBoundary>}
  <div className={`dash shell bg-[#2a2c31] ${entered?'dash-in':''}`}>
   <div className="shell-in flex w-full h-full rounded-[14px] bg-[#1c1d21] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,.45)]">
-   <Sidebar active={active} setActive={setActive} live={live.live} openLive={openLive} collapsed={heroOn}/>
+   <Sidebar active={active} setActive={setActive} live={live.live} openLive={openLive} collapsed={heroOn||active==='Brethren'}/>
    <main ref={mainRef} onScroll={poke} onWheel={poke} onTouchStart={poke} onMouseMove={poke} onKeyDown={poke} onFocus={poke} className={`flex-1 min-w-0 px-4 md:px-6 xl:px-8 overflow-y-auto noscroll pb-24 md:pb-8 ${xp?"main-xp":""} ${PAGE==='Brethren'||PAGE==='Log out'?'flex flex-col':''}`}><Top q={q} setQ={setQ} onEnter={()=>{if(PAGE)setActive('Browse');enter()}}/>
     <PageBoundary key={PAGE+(C?.key||'')+(t?'s':'')}>{PAGE==='Brethren'?<Brethren/>:PAGE==='Settings'?<Settings onLogout={()=>setActive('Log out')}/>:PAGE==='Log out'?<Logout onCancel={()=>setActive('Browse')} onDone={()=>setActive('Browse')}/>:C&&!t?<div className="cat-page"><button onClick={()=>setCat(null)} className="mt-3 flex items-center gap-1 text-[11px] text-white/60 hover:text-white"><I d={ic.l} c="w-4 h-4"/>Back to Browse</button><Grid title={C.name} sub={`${C.vids.length} episodes`} vids={C.vids} open={open}/></div>:t?<div className="search-res">{res.length?<Grid title={`Results for “${q.trim()}”`} sub={`${res.length} video${res.length>1?'s':''}${local.length?'':' · YouTube search'}`} vids={res} open={open}/>
       :<div className="mt-16 text-center text-white/50 text-[12px]">{remote==='loading'?'Searching YouTube…':remote?'No videos found.':<>No matches in {ch.count} videos. Press <b className="text-white">Enter</b> to search YouTube.</>}</div>}</div>
@@ -117,5 +117,5 @@ export default function App(){const [active,setActive]=useState('Browse');const 
      <Row title="Live & Upcoming" vids={liveRow} open={open}/>{cats.map(c=><Row key={c.key} title={c.name} vids={c.vids} open={open} onTitle={()=>openCat(c.key)}/>)}
      <Row title="Latest" vids={ch.videos.slice(0,20)} open={open}/>
      <Grid title="All videos" sub={`${ch.count} videos`} vids={ch.videos} open={open}/></div></>}</PageBoundary></main>
-   <Rail/></div>
+   {active!=='Brethren'&&<Rail/>}</div>
   <Tabs active={active} setActive={setActive} live={live.live} openLive={openLive}/></div>{prof.signedOut&&<SignedOut/>}{alert&&<button onClick={()=>{setAlert(null);openLive()}} className="live-alert fixed z-[70] top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full grad text-black px-4 h-10 text-[12px] font-semibold shadow-2xl"><span className="w-2 h-2 rounded-full bg-black animate-pulse"/>Live now: {alert}</button>}</>}
