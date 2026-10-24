@@ -9,14 +9,22 @@ export const CATS=[
 async function vids(ids){const o=[];for(let i=0;i<ids.length;i+=50){const x=await j(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,liveStreamingDetails,statistics&id=${ids.slice(i,i+50).join(',')}&key=${K()}`);
   x.items.forEach(v=>{const s=v.snippet;o.push({id:v.id,title:s.title,desc:(s.description||'').slice(0,300),published:s.publishedAt,thumb:s.thumbnails?.high?.url||`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,dur:dur(v.contentDetails?.duration),live:s.liveBroadcastContent,wasLive:!!v.liveStreamingDetails,views:+(v.statistics?.viewCount||0)})})}return o}
 async function plItems(id){const ids=[];let tok='';do{const x=await j(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=${id}&key=${K()}${tok?'&pageToken='+tok:''}`);x.items.forEach(i=>ids.push(i.contentDetails.videoId));tok=x.nextPageToken}while(tok);return ids}
+// Fallback rules for titles that do not name a service (checked in order).
+const FALLBACK=[[/\buntil\b/i,'until'],[/mid\s*-?\s*week|5 nights of impartation|8 days of change|singles conference/i,'midweek'],[/travailing|all[\s-]*night|prayer|charis conference|visitation/i,'prophetic'],[/./,'super']];
+export function assignCat(title,inPl){const t=String(title||'');const head=t.split('|')[0];
+ for(const c of CATS)if(c.re.test(head))return c.key;          // 1) service named in the first title segment
+ for(const c of CATS)if(c.key!=='super'&&c.re.test(t))return c.key; // 2) named elsewhere (non-Sunday first: avoids MID-WEEK in Sunday)
+ if(CATS[1].re.test(t))return 'super';
+ if(inPl)return inPl;                                               // 3) YouTube playlist membership
+ return FALLBACK.find(([r])=>r.test(t))[1]}                         // 4) best keyword guess
 async function buildCats(all){const by=new Map(all.map(v=>[v.id,v]));let pls=[];
  try{pls=(await j(`https://www.googleapis.com/youtube/v3/playlists?part=snippet&maxResults=50&channelId=${CHANNEL_ID}&key=${K()}`)).items||[]}catch(e){}
- const res=[];for(const c of CATS){const set=new Set(all.filter(v=>c.re.test(v.title)).map(v=>v.id));const used=[];
-  for(const p of pls.filter(p=>c.pl.test(p.snippet.title.trim()))){used.push(p.id);try{(await plItems(p.id)).forEach(i=>set.add(i))}catch(e){}}
-  const miss=[...set].filter(i=>!by.has(i));if(miss.length)(await vids(miss)).forEach(v=>{v.extra=true;by.set(v.id,v)});
-  const ids=[...set].filter(i=>by.has(i)).sort((a,b)=>by.get(b).published.localeCompare(by.get(a).published));
-  res.push({key:c.key,name:c.name,playlists:used,count:ids.length,ids,extra:miss.filter(i=>by.has(i)).map(i=>by.get(i))})}
- return res}
+ const plOf=new Map();const used={};const extraIds=new Set();
+ for(const c of CATS){used[c.key]=[];for(const p of pls.filter(p=>c.pl.test(p.snippet.title.trim()))){used[c.key].push(p.id);try{(await plItems(p.id)).forEach(i=>{if(!plOf.has(i))plOf.set(i,c.key);if(!by.has(i))extraIds.add(i)})}catch(e){}}}
+ if(extraIds.size)(await vids([...extraIds])).forEach(v=>{v.extra=true;by.set(v.id,v)});
+ const buckets=Object.fromEntries(CATS.map(c=>[c.key,[]]));
+ for(const v of by.values())buckets[assignCat(v.title,plOf.get(v.id))].push(v.id);
+ return CATS.map(c=>{const ids=buckets[c.key].sort((a,b)=>by.get(b).published.localeCompare(by.get(a).published));return {key:c.key,name:c.name,playlists:used[c.key],count:ids.length,ids,extra:ids.filter(i=>by.get(i).extra).map(i=>by.get(i))}})}
 const j=async u=>{const r=await fetch(u);const x=await r.json();if(!r.ok)throw new Error('yt '+r.status+' '+(x.error?.message||''));return x};
 export async function fetchChannel(){if(cache&&Date.now()-at<3600e3)return cache;
  if(!K()){const v=await fetchVideos();return {count:v.length,source:'rss',videos:v}}
