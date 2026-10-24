@@ -52,4 +52,4 @@ body{font-family:Inter,system-ui,sans-serif;color:#fff}
  .main-xp .hero{height:calc((100dvh - 2*var(--g,0px)) / var(--z,1) - 70px - 12px - 16px)!important}
 }
 @media (prefers-reduced-motion: reduce){.hero{transition:none}.below-hero{transition:opacity .2s}}
-.sb-c.sb-open .sb-lbl,.sb-c.sb-open .sb-card{animation:sbfade .35s ease both}@keyframes sbfade{from{opacity:0}to{opacity:1}}
+.sb-c.sb-open .sb-lbl,.sb-c.sb-open .sb-card{animation:sbfade .3s ease .2s both}@keyframes sbfade{from{opacity:0}to{opacity:1}}

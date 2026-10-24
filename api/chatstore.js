@@ -1,0 +1,18 @@
+// Pluggable store: Upstash/Vercel KV REST if env present, else in-memory (dev only).
+const URL_=process.env.KV_REST_API_URL||process.env.UPSTASH_REDIS_REST_URL;const TOK=process.env.KV_REST_API_TOKEN||process.env.UPSTASH_REDIS_REST_TOKEN;
+export const configured=()=>!!(URL_&&TOK)||process.env.CHAT_MEMORY==='1';
+export const kind=()=>URL_&&TOK?'redis':process.env.CHAT_MEMORY==='1'?'memory':'none';
+async function redis(cmds){const r=await fetch(URL_+'/pipeline',{method:'POST',headers:{Authorization:'Bearer '+TOK,'Content-Type':'application/json'},body:JSON.stringify(cmds)});if(!r.ok)throw new Error('store '+r.status);return (await r.json()).map(x=>{if(x.error)throw new Error(x.error);return x.result})}
+const M=globalThis.__chatMem||(globalThis.__chatMem={kv:new Map(),exp:new Map()});
+const live=k=>{const e=M.exp.get(k);if(e&&e<Date.now()){M.kv.delete(k);M.exp.delete(k)}return M.kv.get(k)};
+function mem(cmds){return cmds.map(([c,k,...a])=>{c=c.toUpperCase();let v=live(k);
+ switch(c){case 'GET':return v??null;case 'SET':{M.kv.set(k,a[0]);const i=a.indexOf('EX');if(i>=0)M.exp.set(k,Date.now()+a[i+1]*1000);else M.exp.delete(k);return 'OK'}
+ case 'INCR':{const n=(+v||0)+1;M.kv.set(k,String(n));return n}case 'EXPIRE':M.exp.set(k,Date.now()+a[0]*1000);return 1;case 'TTL':{const e=M.exp.get(k);return e?Math.ceil((e-Date.now())/1000):-1}
+ case 'DEL':M.kv.delete(k);return 1;case 'HSET':{v=v||{};for(let i=0;i<a.length;i+=2)v[a[i]]=String(a[i+1]);M.kv.set(k,v);return 1}
+ case 'HGET':return v?.[a[0]]??null;case 'HGETALL':{const o=[];for(const [f,x] of Object.entries(v||{}))o.push(f,x);return o}case 'HDEL':if(v)delete v[a[0]];return 1;
+ case 'HMGET':return a.map(f=>v?.[f]??null);case 'RPUSH':{v=v||[];v.push(...a);M.kv.set(k,v);return v.length}
+ case 'LTRIM':{if(!v)return 'OK';const n=v.length;let s=+a[0],e=+a[1];if(s<0)s=Math.max(0,n+s);if(e<0)e=n+e;M.kv.set(k,v.slice(s,e+1));return 'OK'}
+ case 'LRANGE':{if(!v)return [];const n=v.length;let s=+a[0],e=+a[1];if(s<0)s=Math.max(0,n+s);if(e<0)e=n+e;return v.slice(s,e+1)}
+ default:throw new Error('mem cmd '+c)}})}
+export const run=cmds=>URL_&&TOK?redis(cmds):Promise.resolve(mem(cmds));
+export const one=async(...c)=>(await run([c]))[0];
