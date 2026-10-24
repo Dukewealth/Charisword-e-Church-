@@ -7,7 +7,7 @@ export const PINNED={welcome:'📌 Community rules:\n'+RULES.map((r,i)=>`${i+1}.
 const BAD=/\b(f+u+c+k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|a+s+s+h+o+l+e+\w*|bastard|dick|pussy|cunt|nigg\w*|fag+\w*|whore|slut|retard\w*|damn)\b/i;
 const LINK=/(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|org|io|xyz|ru|ly|me|co|info|biz|site|link)\b/gi;const OKLINK=/(youtube\.com|youtu\.be|charisword)/i;
 const MAXK=2000;const ent=t=>String(t||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f]/g,c=>c==='\n'?'\n':'').trim();
+const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f]/g,c=>c==='\n'?'\n':'').trim(); // eslint-disable-line no-control-regex -- strips control chars from user text
 const err=(code,msg,extra)=>{const e=new Error(msg);e.code=code;e.extra=extra;return e};
 async function put(ch,m){const k='c:'+ch;await run([['RPUSH',k+':ids',m.id],['LTRIM',k+':ids',-MAXK,-1],['HSET',k+':m',m.id,JSON.stringify(m)],['INCR',k+':v'],['INCR','gv']]);return m}
 const botSay=(ch,text,extra={})=>put(ch,{id:id(),uid:'bot',name:BOT.name,bot:true,text,ts:Date.now(),...extra});
@@ -31,7 +31,7 @@ export async function join(u,ip){if(await limit('rlj:'+ip,10,600))throw err(429,
 async function strike(u,reason,ch){const n=await one('INCR','strk:'+u.uid);await one('EXPIRE','strk:'+u.uid,3600);
  if(n>=3){await one('SET','mute:'+u.uid,'1','EX',600);await one('DEL','strk:'+u.uid);await botSay(ch,`🔇 **${u.name}** has been muted for 10 minutes after repeated violations (${reason}).`,{mod:true});return {muted:600,strikes:n}}
  await botSay(ch,`⚠️ **${u.name}**, your message was hidden: ${reason}. Strike ${n}/3 — please keep to the community rules.`,{mod:true});return {strikes:n}}
-async function answer(cmd,u,ch){const c=cmd.toLowerCase();
+async function answer(cmd){const c=cmd.toLowerCase();
  if(c==='/help')return 'Commands: /rules · /services · /live · /schedule · /help. You can also ask me “is there a live service?” or “when is the next service?”';
  if(c==='/rules')return PINNED.welcome;
  if(c==='/live'){try{const l=await fetchLive();return l.live?`🔴 We're LIVE now: **${ent(l.title)||'Live Service'}** — open the Live Service tab or https://youtu.be/${l.videoId}`:'No live stream right now. Live services appear on the home banner the moment they start — turn on Live alerts in Settings.'}catch(e){return 'I could not check the live status just now — please try again shortly.'}}
@@ -41,7 +41,7 @@ async function answer(cmd,u,ch){const c=cmd.toLowerCase();
 function faq(t){const s=t.toLowerCase();if(!/\?|^(bot|hey bot)/.test(s))return null;
  if(/\b(live|streaming|stream)\b/.test(s))return '/live';if(/\b(when|time|schedule|next service)\b/.test(s))return '/schedule';if(/\b(services?|programs?)\b/.test(s))return '/services';if(/\b(rules?)\b/.test(s))return '/rules';return null}
 export async function send(u,b,ip){const ch=String(b.ch||'');if(!IDS.has(ch))throw err(400,'bad channel');if(RO.has(ch))throw err(403,'#announcements is read-only');
- let text=clean(b.text).slice(0,1000);if(!text)throw err(400,'Empty message');
+ if(typeof b.text!=='string')throw err(400,'bad text');if(b.text.length>1000)throw err(400,'Message too long (max 1000 characters)');let text=clean(b.text);if(!text)throw err(400,'Empty message');
  const mt=await one('TTL','mute:'+u.uid);if(mt>0)throw err(403,`You are muted for ${Math.ceil(mt/60)} more minute(s)`,{muted:mt});
  if(await limit('rlip:'+ip,20,10))throw err(429,'Slow down a little');
  const flood=await limit('rl:'+u.uid,6,10);const last=await one('GET','last:'+u.uid);await one('SET','last:'+u.uid,text.toLowerCase(),'EX',30);
@@ -53,12 +53,14 @@ export async function send(u,b,ip){const ch=String(b.ch||'');if(!IDS.has(ch))thr
  const cmd=text.startsWith('/')?text.split(/\s/)[0]:faq(text);if(cmd){const a=await answer(cmd,u,ch);if(a)await botSay(ch,a,{reply:{id:m.id,name:u.name,text:text.slice(0,120)}});else if(text.startsWith('/'))await botSay(ch,`I don't know ${cmd}. Type /help.`)}
  return {message:m}}
 const EM=new Set(['amen','heart','pray']);
-export async function react(u,b,ip){const ch=String(b.ch||'');if(!IDS.has(ch)||!EM.has(b.e))throw err(400,'bad reaction');if(await limit('rlr:'+u.uid,30,10))throw err(429,'Slow down');
+export async function react(u,b,ip){const ch=String(b.ch||'');if(!IDS.has(ch)||!EM.has(b.e))throw err(400,'bad reaction');if(await limit('rli:'+ip,60,10))throw err(429,'Slow down');if(await limit('rlr:'+u.uid,30,10))throw err(429,'Slow down');
  const k='c:'+ch;const raw=await one('HGET',k+':m',String(b.id));if(!raw)throw err(404,'not found');const m=JSON.parse(raw);if(m.hidden)throw err(400,'hidden');
  m.r=m.r||{};const l=new Set(m.r[b.e]||[]);l.has(u.uid)?l.delete(u.uid):l.add(u.uid);m.r[b.e]=[...l].slice(0,500);
  await run([['HSET',k+':m',m.id,JSON.stringify(m)],['INCR',k+':v'],['INCR','gv']]);return {ok:true}}
 export async function handle(method,q,body,ip){if(!configured())throw err(503,'Chat server is not set up yet',{configured:false});
  const a=q.a;if(a==='info')return {configured:true,store:kind(),channels:CHANNELS,pinned:PINNED};
+ if(typeof a!=='string')throw err(400,'bad action');
+ if(a==='state'||a==='older'){if(typeof q.ch!=='string'||q.ch.length>40)throw err(400,'bad channel');if(await limit('rlq:'+ip,120,10))throw err(429,'Slow down')}
  if(a==='state')return state(q.ch,q.v);if(a==='older')return older(q.ch,q.before);
- if(method!=='POST')throw err(405,'POST required');const u=checkUser(body||{});
+ if(method!=='POST')throw err(405,'POST required');if(!body||typeof body!=='object'||Array.isArray(body))throw err(400,'bad body');for(const f of ['uid','name','av','ch','text','reply','e','id'])if(body[f]!=null&&typeof body[f]!=='string')throw err(400,'bad '+f);if(JSON.stringify(body).length>4000)throw err(400,'payload too large');const u=checkUser(body);
  if(a==='hb')return heartbeat(u);if(a==='join')return join(u,ip);if(a==='send')return send(u,body,ip);if(a==='react')return react(u,body,ip);throw err(400,'unknown action')}

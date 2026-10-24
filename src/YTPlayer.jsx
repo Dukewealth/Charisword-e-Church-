@@ -6,5 +6,5 @@ export default function YTPlayer({onTitle,id,vars={},className='w-full h-full',t
    playerVars:{autoplay:1,mute:0,playsinline:1,rel:0,modestbranding:1,origin:location.origin,...vars},
    events:{onReady:e=>{if(dead)return;if(title==='hero')window.__hero=e.target;startSound(e.target)},onStateChange:e=>{if(e.data===1){if(isUnlocked())loud(e.target);try{const t=e.target.getVideoData?.().title;t&&onTitle?.(t)}catch(x){}}},onError:()=>onFail?.()}});
    try{const f=p.getIframe?.();f&&(f.title=title,f.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen'),f.tabIndex=vars.controls===0?-1:0)}catch(x){}}).catch(()=>onFail?.());
-  return()=>{dead=true;if(p){forget(p);try{p.destroy()}catch(x){}}if(box.current)box.current.innerHTML=''}},[id]);
+  return()=>{dead=true;if(p){forget(p);try{p.destroy()}catch(x){}}el.remove()}},[id]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional: (re)create player/timers only on these keys; latest callbacks read via refs/props at call time
  return <div ref={box} className={className}/>}

@@ -1,7 +1,7 @@
 import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';import {startSound,forget,useBlocked,loud,isUnlocked} from './sound.js';
 let apiP=null;
 export function loadAPI(){if(window.YT?.Player)return Promise.resolve();if(apiP)return apiP;
- apiP=new Promise((res,rej)=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{try{prev&&prev()}catch(e){};res()};
+ apiP=new Promise((res,rej)=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{try{prev&&prev()}catch(e){}res()};
   const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.async=true;s.onerror=()=>rej(new Error('yt api blocked'));document.head.appendChild(s);
   const t=setInterval(()=>{if(window.YT?.Player){clearInterval(t);res()}},200);setTimeout(()=>{clearInterval(t);rej(new Error('yt api timeout'))},8000)});
  return apiP}
@@ -12,8 +12,8 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
  const [pos,setPos]=useState(mode==='overlay'?'up':'down');const [playing,setPlaying]=useState(false);const [needTap,setNeedTap]=useState(false);const [interactive,setInteractive]=useState(false);
  const ifr=useRef();const bufAt=useRef(0);const errN=useRef(0);const pl=useRef();const lifted=useRef(false);const poll=useRef();const prog=useRef({t:-1,at:0,max:0,ok:false});const failed=useRef(false);
  const fail=why=>{if(failed.current||lifted.current||!onFail)return false;failed.current=true;window.__ytFail=why;onFail(why);return true};
- const lift=()=>{if(lifted.current)return;lifted.current=true;clearInterval(poll.current);setPos('up');onLift();setTimeout(()=>{try{pl.current?.stopVideo?.()}catch(e){};onDone()},RM()?350:1500)};
- useEffect(()=>{if(mode==='overlay'){const t=setTimeout(()=>setPos('down'),30);return()=>clearTimeout(t)}},[]);
+ const lift=()=>{if(lifted.current)return;lifted.current=true;clearInterval(poll.current);setPos('up');onLift();setTimeout(()=>{try{pl.current?.stopVideo?.()}catch(e){}onDone()},RM()?350:1500)};
+ useEffect(()=>{if(mode==='overlay'){const t=setTimeout(()=>setPos('down'),30);return()=>clearTimeout(t)}},[]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional: (re)create player/timers only on these keys; latest callbacks read via refs/props at call time
  // upgrade the already-rendered iframe to API control
  useEffect(()=>{if(!videoId)return;setPlaying(false);setNeedTap(false);let dead=false;
   const tap=setTimeout(()=>{if(!dead)setNeedTap(true)},3000);prog.current={t:-1,at:Date.now(),max:0,ok:false};
@@ -24,7 +24,7 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
     if(on&&!live&&mode==='intro'&&!poll.current)poll.current=setInterval(()=>{try{const p=e.target,d=p.getDuration(),t=p.getCurrentTime(),P=prog.current;
       if(t>P.t-0.01&&t-P.max<3)P.max=Math.max(P.max,t);P.t=t;
       if(d>5&&t>=d-0.5&&P.max>=d-1.5)lift()}catch(x){}},150);
-    if(e.data===0){const p=e.target;let d=0;try{d=p.getDuration()}catch(x){};
+    if(e.data===0){const p=e.target;let d=0;try{d=p.getDuration()}catch(x){}
      if(live||mode==='overlay'||(d>5&&prog.current.max>=d-3))lift();
      else{window.__ytFalseEnd=(window.__ytFalseEnd||0)+1;try{p.seekTo(prog.current.max||0,true);p.playVideo()}catch(x){}}}},
    onError:e=>{window.__ytErr=(window.__ytErr||0)+1;if(live&&fail('live-error-'+e.data))return;if([100,101,150].includes(e.data)&&fail('embed-'+e.data))return;if(errN.current++<3)setTimeout(()=>{try{const p=e.target;const t=live?undefined:p.getCurrentTime?.();p.loadVideoById({videoId,startSeconds:t||0});if(isUnlocked())loud(p)}catch(x){}},1500);else{setNeedTap(true);setInteractive(true)}}}})}).catch(()=>{if(!dead){setInteractive(true);}});
@@ -34,13 +34,13 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
    const p=pl.current;if(!live&&p?.getPlayerState&&p.getPlayerState()===1&&!document.hidden){const t=p.getCurrentTime(),P=prog.current;if(P.lt===undefined||t!==P.lt){P.lt=t;P.lat=Date.now()}else if(Date.now()-P.lat>6000){P.lat=Date.now();recover()}}},1000);
   const vis=()=>{const p=pl.current;if(document.visibilityState==='visible'&&p?.playVideo&&!lifted.current){try{if(live)p.seekTo(p.getDuration(),true);p.playVideo()}catch(x){}}};
   document.addEventListener('visibilitychange',vis);
-  return()=>{dead=true;forget(pl.current);clearInterval(watch);document.removeEventListener('visibilitychange',vis);clearTimeout(tap);clearTimeout(startDog);clearInterval(poll.current);poll.current=null}},[videoId]);
+  return()=>{dead=true;forget(pl.current);try{pl.current?.destroy()}catch(x){}clearInterval(watch);document.removeEventListener('visibilitychange',vis);clearTimeout(tap);clearTimeout(startDog);clearInterval(poll.current);poll.current=null}},[videoId]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional: (re)create player/timers only on these keys; latest callbacks read via refs/props at call time
  useEffect(()=>{const key=e=>{if(e.key==='Escape'||e.key==='ArrowDown'||e.key==='PageDown'||e.key===' '||(mode==='overlay'&&e.key==='ArrowUp'))lift()};
   const wheel=e=>{if(Math.abs(e.deltaY)>25)lift()};let y0=null;
   const ts=e=>{y0=e.touches[0].clientY};const te=e=>{if(y0!=null&&y0-e.changedTouches[0].clientY>50)lift();y0=null};
   addEventListener('keydown',key);addEventListener('wheel',wheel,{passive:true});addEventListener('touchstart',ts,{passive:true});addEventListener('touchend',te,{passive:true});
-  return()=>{removeEventListener('keydown',key);removeEventListener('wheel',wheel);removeEventListener('touchstart',ts);removeEventListener('touchend',te)}},[mode]);
- const tapPlay=()=>{try{pl.current?.playVideo?.()}catch(e){};setInteractive(true);setNeedTap(false);setTimeout(()=>{if(!pl.current?.getPlayerState||pl.current.getPlayerState()!==1)setNeedTap(true)},2500)};
+  return()=>{removeEventListener('keydown',key);removeEventListener('wheel',wheel);removeEventListener('touchstart',ts);removeEventListener('touchend',te)}},[mode]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional: (re)create player/timers only on these keys; latest callbacks read via refs/props at call time
+ const tapPlay=()=>{try{pl.current?.playVideo?.()}catch(e){}setInteractive(true);setNeedTap(false);setTimeout(()=>{if(!pl.current?.getPlayerState||pl.current.getPlayerState()!==1)setNeedTap(true)},2500)};
  return <div className={`curtain grad fixed inset-0 z-[60] h-[100dvh] w-screen ${pos==='up'?'curtain-up':''}`} data-mode={mode} style={{padding:'calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-top)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-right)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-bottom)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-left))'}}>
   <div className="h-full w-full">
   <div className="relative h-full w-full overflow-hidden rounded-[clamp(14px,1.9vw,24px)] bg-ink" style={{containerType:'size'}}>
