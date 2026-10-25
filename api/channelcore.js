@@ -1,4 +1,4 @@
-import {CHANNEL_ID,fetchVideos} from './feed.js';
+import {CHANNEL_ID,fetchVideos,dec} from './feed.js';
 const K=()=>process.env.YOUTUBE_API_KEY;let cache=null,at=0;let lastSearch=0;
 const dur=s=>{const m=(s||'').match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/)||[];return ((+m[1]||0)*86400)+((+m[2]||0)*3600)+((+m[3]||0)*60)+(+m[4]||0)};
 export const CATS=[
@@ -7,7 +7,7 @@ export const CATS=[
  {key:'midweek',name:'Midweek Service',pl:/^mid[\s-]*week/i,re:/mid\s*-?\s*week/i},
  {key:'prophetic',name:'Prayer & Prophetic Service',pl:/prayer\s*(&|and)\s*prophetic/i,re:/prayer\s*(&|and)\s*prophetic|prophetic\s*service/i}];
 async function vids(ids){const o=[];for(let i=0;i<ids.length;i+=50){const x=await j(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,liveStreamingDetails,statistics&id=${ids.slice(i,i+50).join(',')}&key=${K()}`);
-  x.items.forEach(v=>{const s=v.snippet;o.push({id:v.id,title:s.title,desc:(s.description||'').slice(0,300),published:s.publishedAt,thumb:s.thumbnails?.high?.url||`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,dur:dur(v.contentDetails?.duration),live:s.liveBroadcastContent,wasLive:!!v.liveStreamingDetails,views:+(v.statistics?.viewCount||0)})})}return o}
+  x.items.forEach(v=>{const s=v.snippet;o.push({id:v.id,title:dec(s.title),desc:dec(s.description).slice(0,300),published:s.publishedAt,thumb:s.thumbnails?.high?.url||`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,dur:dur(v.contentDetails?.duration),live:s.liveBroadcastContent,wasLive:!!v.liveStreamingDetails,views:+(v.statistics?.viewCount||0)})})}return o}
 async function plItems(id){const ids=[];let tok='';do{const x=await j(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=${id}&key=${K()}${tok?'&pageToken='+tok:''}`);x.items.forEach(i=>ids.push(i.contentDetails.videoId));tok=x.nextPageToken}while(tok);return ids}
 // Fallback rules for titles that do not name a service (checked in order).
 const FALLBACK=[[/\buntil\b/i,'until'],[/mid\s*-?\s*week|5 nights of impartation|8 days of change|singles conference/i,'midweek'],[/travailing|all[\s-]*night|prayer|charis conference|visitation/i,'prophetic'],[/./,'super']];
@@ -38,11 +38,11 @@ async function full(){
  do{const x=await j(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=${pl}&key=${K()}${tok?'&pageToken='+tok:''}`);
   x.items.forEach(i=>ids.push(i.contentDetails.videoId));tok=x.nextPageToken}while(tok&&ids.length<5000);
  const out=[];for(let i=0;i<ids.length;i+=50){const x=await j(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,liveStreamingDetails,statistics&id=${ids.slice(i,i+50).join(',')}&key=${K()}`);
-  x.items.forEach(v=>{const s=v.snippet;out.push({id:v.id,title:s.title,desc:(s.description||'').slice(0,300),published:s.publishedAt,thumb:s.thumbnails?.high?.url||`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,dur:dur(v.contentDetails?.duration),live:s.liveBroadcastContent,wasLive:!!v.liveStreamingDetails,views:+(v.statistics?.viewCount||0)})})}
+  x.items.forEach(v=>{const s=v.snippet;out.push({id:v.id,title:dec(s.title),desc:dec(s.description).slice(0,300),published:s.publishedAt,thumb:s.thumbnails?.high?.url||`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,dur:dur(v.contentDetails?.duration),live:s.liveBroadcastContent,wasLive:!!v.liveStreamingDetails,views:+(v.statistics?.viewCount||0)})})}
  out.sort((a,b)=>b.published.localeCompare(a.published));
  const cats=await buildCats(out);cache={count:out.length,source:'api',videos:out,categories:cats};at=Date.now();return cache}
 const local=async q=>{const t=q.toLowerCase().split(/\s+/).filter(Boolean);const v=(cache?.videos)||(await fetchVideos().catch(()=>[]));return v.filter(x=>t.every(w=>x.title.toLowerCase().includes(w))).slice(0,25)};
 export async function searchChannel(q){if(!q)return [];if(!K())return local(q);try{return await apiSearch(q)}catch(e){return local(q)}}
 async function apiSearch(q){if(Date.now()-lastSearch<5000)throw new Error('rate limited');lastSearch=Date.now();
  const x=await j(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=25&channelId=${CHANNEL_ID}&q=${encodeURIComponent(q.slice(0,80))}&key=${K()}`);
- return x.items.map(i=>({id:i.id.videoId,title:i.snippet.title,desc:i.snippet.description,published:i.snippet.publishedAt,thumb:i.snippet.thumbnails?.high?.url}))}
+ return x.items.map(i=>({id:i.id.videoId,title:dec(i.snippet.title),desc:dec(i.snippet.description),published:i.snippet.publishedAt,thumb:i.snippet.thumbnails?.high?.url}))}

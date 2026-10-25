@@ -1,3 +1,4 @@
+import {dec} from './feed.js';
 // Movies: ONLY official uploads from the rights-holders' own YouTube channels (verified channel IDs).
 // Every video is re-checked server-side: its uploader must be in CHANNELS, public and embeddable. No re-uploads.
 const K=()=>process.env.YOUTUBE_API_KEY;const TTL=6*3600e3;let cache=null,at=0,pending=null;
@@ -17,7 +18,6 @@ const TRAILERS=[['mIl-XY9t_Lw','War Room'],['cDHPjlnxhGY','Overcomer'],['2D9AkZS
 const watch=f=>'https://www.justwatch.com/us/search?q='+encodeURIComponent(f);
 const dur=s=>{const m=(s||'').match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/)||[];return ((+m[1]||0)*86400)+((+m[2]||0)*3600)+((+m[3]||0)*60)+(+m[4]||0)};
 const j=async u=>{const r=await fetch(u+'&key='+K());if(!r.ok)throw new Error('YouTube '+r.status);return r.json()};
-const dec=s=>String(s||'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"');
 async function details(ids){const o=[];for(let i=0;i<ids.length;i+=50){const x=await j(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status,statistics&id=${ids.slice(i,i+50).join(',')}`);
  for(const v of x.items||[]){const s=v.snippet;if(!CHANNELS[s.channelId]||v.status?.privacyStatus!=='public'||v.status?.embeddable===false||s.liveBroadcastContent!=='none')continue;
   o.push({id:v.id,title:dec(s.title),desc:dec(s.description).slice(0,300),published:s.publishedAt,thumb:s.thumbnails?.maxres?.url||s.thumbnails?.high?.url||`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,dur:dur(v.contentDetails?.duration),views:+(v.statistics?.viewCount||0),channel:CHANNELS[s.channelId],chId:s.channelId})}}
