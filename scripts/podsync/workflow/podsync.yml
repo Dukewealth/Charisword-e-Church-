@@ -3,6 +3,7 @@ on:
   schedule: [{cron: '*/15 * * * *'}]
   workflow_dispatch:
     inputs:
+      channels: {description: 'Channels (blank = all; e.g. cwmusiclibrary or music)', default: ''}
       limit: {description: 'Max messages this run (0 = all)', default: '0'}
       dry_run: {description: 'Dry run (download only, no writes)', type: boolean, default: false}
 concurrency: {group: podsync, cancel-in-progress: false}
@@ -28,6 +29,7 @@ jobs:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           KV_REST_API_URL: ${{ secrets.KV_REST_API_URL }}
           KV_REST_API_TOKEN: ${{ secrets.KV_REST_API_TOKEN }}
+          SYNC_CHANNELS: ${{ inputs.channels || '' }}
           SYNC_LIMIT: ${{ inputs.limit || '0' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
           SYNC_MAX_MINUTES: '330'

@@ -1,5 +1,10 @@
 import os, re, json, requests
 CH = 'cwaudiohub'
+# ns = KV key prefix (<ns>:eps, <ns>:sync, <ns>:flyer, <ns>:lastep); audio/art = R2 prefixes. Keep in sync with api/_podcasts.js NS.
+CHANNELS = [
+    {'ch': 'cwaudiohub', 'ns': 'pod', 'kind': 'audio', 'audio': 'podcasts', 'art': 'flyers'},
+    {'ch': 'cwmusiclibrary', 'ns': 'mus', 'kind': 'music', 'audio': 'music', 'art': 'music-art'},
+]
 MON = ['January','February','March','April','May','June','July','August','September','October','November','December']
 def env(k, req=True):
     v = os.environ.get(k, '').strip()

@@ -3,7 +3,7 @@ import {createHmac,createHash} from 'node:crypto';
 const H=(k,s)=>createHmac('sha256',k).update(s).digest();const hex=s=>createHash('sha256').update(s).digest('hex');
 const enc=s=>encodeURIComponent(s).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
 export const r2ready=()=>!!(process.env.R2_ACCOUNT_ID&&process.env.R2_ACCESS_KEY_ID&&process.env.R2_SECRET_ACCESS_KEY&&process.env.R2_BUCKET);
-const KEY=/^(podcasts\/\d{1,9}\.[a-z0-9]{1,5}|flyers\/\d{1,9}\.jpg)$/;
+const KEY=/^((podcasts|music)\/\d{1,9}\.[a-z0-9]{1,5}|(flyers|music-art)\/\d{1,9}\.jpg)$/;
 export function presign(key,ttl=3600,now=new Date()){if(!r2ready()||!KEY.test(key))return null;
  const acc=process.env.R2_ACCOUNT_ID;if(!/^[a-f0-9]{32}$/i.test(acc))return null;const host=`${acc}.r2.cloudflarestorage.com`;
  const path='/'+enc(process.env.R2_BUCKET)+'/'+key.split('/').map(enc).join('/');

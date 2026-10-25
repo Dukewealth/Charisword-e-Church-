@@ -63,3 +63,9 @@ npx vercel --prod --token "$VERCEL_TOKEN"
 - `public/sw-extra.js` (imported by the SW): when it activates, it pings open tabs. Tabs that don't answer are pre-v24 builds and get reloaded onto the new version. Stale non-Workbox caches are deleted. `public/registerSW.js` is kept for HTML cached by old builds.
 - Headers: `index.html`, SPA routes, `sw.js`, `version.json` and the manifest are no-cache. `/assets/*` is immutable.
 - `src/flags.js`: `FLAGS.myList` and `FLAGS.comingSoon` (both false). Set either to true to restore it. Hidden routes redirect to Home.
+
+## v25 — Podcast Audio | Music
+- Podcast page toggle (persisted in localStorage `cw-pod-tab`): Audio = @cwaudiohub, Music = @cwmusiclibrary. Search covers both.
+- Music: album-art cards, performer, queue with next/prev, shuffle, repeat (off/all/one), shared mini/full player, Media Session track controls.
+- KV namespaces `pod:*` (audio) and `mus:*` (music); R2 prefixes `podcasts/`+`flyers/` and `music/`+`music-art/`.
+- `scripts/podsync`: syncs all channels with per-channel resume; limit with `SYNC_CHANNELS=cwaudiohub,cwmusiclibrary` (workflow input `channels`).

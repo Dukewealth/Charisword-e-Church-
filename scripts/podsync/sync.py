@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Mirror @cwaudiohub audio + flyers into Cloudflare R2 and episode metadata into KV.
+"""Mirror @cwaudiohub (messages) and @cwmusiclibrary (music) audio + art into Cloudflare R2 and episode metadata into KV.
 
 Idempotent and resumable:
-  * pod:sync  -> {"last": <highest message id fully processed>}; each run continues from there (oldest -> newest).
+  * <ns>:sync ->   (ns = pod for @cwaudiohub, mus for @cwmusiclibrary) {"last": <highest message id fully processed>}; each run continues from there (oldest -> newest).
   * an episode already in KV with "r2" set and present in R2 is skipped.
-  * uploads go to podcasts/<id>.<ext> and flyers/<id>.jpg; a re-run overwrites nothing that is complete.
+  * uploads go to podcasts/<id>.<ext> + flyers/<id>.jpg (audio) or music/<id>.<ext> + music-art/<id>.jpg (music); a re-run overwrites nothing that is complete.
 Flyer pairing is identical to api/_podcasts.js: a photo posted up to 2 h before an audio post is its flyer
 (consumed once); a photo posted after an audio (within 2 h) is attached to that episode if it has none.
 
@@ -13,7 +13,7 @@ Env: TELEGRAM_API_ID, TELEGRAM_API_HASH, TELEGRAM_SESSION, R2_ACCOUNT_ID, R2_ACC
 """
 import os, sys, json, time, asyncio, tempfile, mimetypes
 from datetime import timezone
-from common import CH, MON, env, clean, series_of, KV
+from common import CHANNELS, MON, env, clean, series_of, KV
 HOUR2 = 2 * 3600 * 1000
 
 def ext_for(mime, name):
@@ -34,7 +34,8 @@ def audio_info(msg):
         elif isinstance(at, DocumentAttributeFilename): a['name'] = at.file_name or ''
     return d, a
 
-def build_episode(mid, date_ms, caption, a, flyer_key, prev):
+def build_episode(mid, date_ms, caption, a, flyer_key, prev, cfg=None):
+    cfg = cfg or CHANNELS[0]
     first = next((l.strip() for l in caption.split('\n') if l.strip()), '')
     import re
     title = clean(a['title'] or first or re.sub(r'_+', ' ', re.sub(r'\.[a-z0-9]+$', '', a['name'], flags=re.I)) or f'Audio message {mid}')[:140]
@@ -42,12 +43,13 @@ def build_episode(mid, date_ms, caption, a, flyer_key, prev):
     d = datetime.fromtimestamp(date_ms / 1000, tz=timezone.utc)
     return {'id': str(mid), 'title': title, 'performer': clean(a['performer'])[:80], 'dur': int(a['dur'] or 0), 'size': int(a['size'] or 0),
             'mime': (a['mime'] or 'audio/mpeg')[:40], 'caption': caption[:1000], 'date': date_ms, 'series': series_of(title),
-            'month': f'{MON[d.month - 1]} {d.year}', 'big': False, 'src': 'r2',
-            'r2': f"podcasts/{mid}.{ext_for(a['mime'], a['name'])}", 'fk': flyer_key or (prev or {}).get('fk'), 'f': (prev or {}).get('f')}
+            'month': f'{MON[d.month - 1]} {d.year}', 'big': False, 'src': 'r2', 'kind': cfg['kind'],
+            'r2': f"{cfg['audio']}/{mid}.{ext_for(a['mime'], a['name'])}", 'fk': flyer_key or (prev or {}).get('fk'), 'f': (prev or {}).get('f')}
 
 class Sync:
-    def __init__(self, client, kv, s3, bucket, dry=False):
+    def __init__(self, client, kv, s3, bucket, dry=False, cfg=None):
         self.c, self.kv, self.s3, self.b, self.dry = client, kv, s3, bucket, dry
+        self.cfg = cfg or CHANNELS[0]; self.ns = self.cfg['ns']
         self.stats = {'audio': 0, 'skipped': 0, 'flyers': 0, 'bytes': 0}
 
     def exists(self, key):
@@ -64,32 +66,47 @@ class Sync:
         return p
 
     async def flyer(self, msg):
-        key = f'flyers/{msg.id}.jpg'
+        key = f"{self.cfg['art']}/{msg.id}.jpg"
         if not self.exists(key):
             p = await self.download(msg, '.jpg')
             try: self.put(p, key, 'image/jpeg'); self.stats['flyers'] += 1
             finally: os.unlink(p)
         return key
 
+    async def cover(self, msg):
+        """Embedded album art (audio thumbnail) for songs without a separate flyer post."""
+        key = f"{self.cfg['art']}/{msg.id}.jpg"
+        if self.exists(key): return key
+        fd, p = tempfile.mkstemp(suffix='.jpg'); os.close(fd)
+        try:
+            r = await self.c.download_media(msg, file=p, thumb=-1)
+            if not r or not os.path.getsize(p): return None
+            self.put(p, key, 'image/jpeg'); self.stats['flyers'] += 1; return key
+        except Exception: return None
+        finally:
+            if os.path.exists(p): os.unlink(p)
+
     async def handle(self, msg):
         mid = msg.id; date_ms = int(msg.date.replace(tzinfo=timezone.utc).timestamp() * 1000); cap = clean(msg.message or '')[:1000]
         if getattr(msg, 'photo', None):
             key = await self.flyer(msg)
-            self.kv.cmd('SET', 'pod:flyer', json.dumps({'k': key, 'date': date_ms, 'cap': cap, 'id': str(mid)}), 'EX', 6 * 3600) if self.live else None
-            last = self.kv.get_json('GET', 'pod:lastep')
+            self.kv.cmd('SET', self.ns + ':flyer', json.dumps({'k': key, 'date': date_ms, 'cap': cap, 'id': str(mid)}), 'EX', 6 * 3600) if self.live else None
+            last = self.kv.get_json('GET', self.ns + ':lastep')
             if last and not last.get('fk') and 0 <= date_ms - last['date'] < HOUR2:
-                e = self.kv.get_json('HGET', 'pod:eps', last['id'])
+                e = self.kv.get_json('HGET', self.ns + ':eps', last['id'])
                 if e and not e.get('fk'):
-                    e['fk'] = key; self.kv.cmd('HSET', 'pod:eps', e['id'], json.dumps(e))
-                    last['fk'] = key; self.kv.cmd('SET', 'pod:lastep', json.dumps(last))
+                    e['fk'] = key; self.kv.cmd('HSET', self.ns + ':eps', e['id'], json.dumps(e))
+                    last['fk'] = key; self.kv.cmd('SET', self.ns + ':lastep', json.dumps(last))
             return
         ai = audio_info(msg)
         if not ai: return
         doc, a = ai
-        prev = self.kv.get_json('HGET', 'pod:eps', str(mid))
-        fl = self.kv.get_json('GET', 'pod:flyer')
+        prev = self.kv.get_json('HGET', self.ns + ':eps', str(mid))
+        fl = self.kv.get_json('GET', self.ns + ':flyer')
         fk = fl['k'] if fl and fl.get('k') and -60000 <= date_ms - fl['date'] < HOUR2 else None
-        e = build_episode(mid, date_ms, cap, a, fk, prev)
+        e = build_episode(mid, date_ms, cap, a, fk, prev, self.cfg)
+        if not e.get('fk') and self.cfg['kind'] == 'music' and getattr(doc, 'thumbs', None):
+            e['fk'] = await self.cover(msg)
         if prev and prev.get('r2') == e['r2'] and self.exists(e['r2']):
             self.stats['skipped'] += 1
         else:
@@ -100,19 +117,19 @@ class Sync:
             self.stats['audio'] += 1
         if prev and prev.get('fk') and not e.get('fk'): e['fk'] = prev['fk']
         if not self.dry:
-            if fk: self.kv.cmd('DEL', 'pod:flyer')
-            self.kv.cmd('HSET', 'pod:eps', str(mid), json.dumps(e))
-            self.kv.cmd('SET', 'pod:lastep', json.dumps({'id': str(mid), 'date': date_ms, 'fk': e.get('fk')}))
+            if fk: self.kv.cmd('DEL', self.ns + ':flyer')
+            self.kv.cmd('HSET', self.ns + ':eps', str(mid), json.dumps(e))
+            self.kv.cmd('SET', self.ns + ':lastep', json.dumps({'id': str(mid), 'date': date_ms, 'fk': e.get('fk')}))
         print(f"  #{mid} {e['title'][:60]!r} {a['size']/1e6:.1f}MB flyer={'y' if e.get('fk') else 'n'}", flush=True)
 
     @property
     def live(self): return not self.dry
 
     async def run(self, deadline, limit=None):
-        state = self.kv.get_json('GET', 'pod:sync') or {'last': 0}
+        state = self.kv.get_json('GET', self.ns + ':sync') or {'last': 0}
         last = int(state.get('last') or 0); n = 0
-        print(f'resuming after message #{last}', flush=True)
-        async for msg in self.c.iter_messages(CH, reverse=True, min_id=last):
+        print(f"[{self.cfg['ch']}] resuming after message #{last}", flush=True)
+        async for msg in self.c.iter_messages(self.cfg['ch'], reverse=True, min_id=last):
             if time.time() > deadline: print('time budget reached; will resume next run'); break
             for attempt in range(4):
                 try: await self.handle(msg); break
@@ -122,10 +139,10 @@ class Sync:
                     if attempt == 3: raise
                     print(f'  retry #{msg.id}: {ex!r}'); await asyncio.sleep(5 * (attempt + 1))
             last = msg.id
-            if not self.dry: self.kv.cmd('SET', 'pod:sync', json.dumps({'last': last, 'at': int(time.time())}))
+            if not self.dry: self.kv.cmd('SET', self.ns + ':sync', json.dumps({'last': last, 'at': int(time.time())}))
             n += 1
             if limit and n >= limit: break
-        print('done', self.stats, 'last', last, 'episodes in KV', self.kv.cmd('HLEN', 'pod:eps'), flush=True)
+        print('done', self.stats, 'last', last, 'episodes in KV', self.kv.cmd('HLEN', self.ns + ':eps'), flush=True)
 
 async def main():
     import boto3
@@ -138,7 +155,12 @@ async def main():
     deadline = time.time() + 60 * float(os.environ.get('SYNC_MAX_MINUTES') or 330)
     async with TelegramClient(StringSession(env('TELEGRAM_SESSION')), int(env('TELEGRAM_API_ID')), env('TELEGRAM_API_HASH')) as c:
         if not await c.is_user_authorized(): raise SystemExit('TELEGRAM_SESSION is not authorised; regenerate it with scripts/podsync/session.py')
-        await Sync(c, kv, s3, env('R2_BUCKET'), dry=os.environ.get('DRY_RUN') == '1').run(deadline, int(os.environ.get('SYNC_LIMIT') or 0) or None)
+        want = [x.strip() for x in (os.environ.get('SYNC_CHANNELS') or '').split(',') if x.strip()]
+        chans = [c_ for c_ in CHANNELS if not want or c_['ch'] in want or c_['kind'] in want]
+        for i, cfg in enumerate(chans):
+            # fair share of the remaining time per channel so a long back-catalogue can't starve the others
+            share = time.time() + (deadline - time.time()) / (len(chans) - i)
+            await Sync(c, kv, s3, env('R2_BUCKET'), dry=os.environ.get('DRY_RUN') == '1', cfg=cfg).run(share, int(os.environ.get('SYNC_LIMIT') or 0) or None)
 
 if __name__ == '__main__':
     asyncio.run(main())
