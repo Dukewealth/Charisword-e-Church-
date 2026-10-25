@@ -26,8 +26,14 @@ async function buildCats(all){const by=new Map(all.map(v=>[v.id,v]));let pls=[];
  for(const v of by.values())buckets[assignCat(v.title,plOf.get(v.id))].push(v.id);
  return CATS.map(c=>{const ids=buckets[c.key].sort((a,b)=>by.get(b).published.localeCompare(by.get(a).published));return {key:c.key,name:c.name,playlists:used[c.key],count:ids.length,ids,extra:ids.filter(i=>by.get(i).extra).map(i=>by.get(i))}})}
 const j=async u=>{const r=await fetch(u);const x=await r.json();if(!r.ok)throw new Error('yt '+r.status+' '+(x.error?.message||''));return x};
-export async function fetchChannel(){if(cache&&Date.now()-at<3600e3)return cache;
- if(!K()){const v=await fetchVideos();return {count:v.length,source:'rss',videos:v}}
+const TTL=6*3600e3;let rssAt=0;
+// Quota-safe: on Data API failure serve the last good result, else the public RSS feed (latest 15) — never throw.
+async function rss(){const v=await fetchVideos();return {count:v.length,source:'rss',videos:v}}
+export async function fetchChannel(){if(cache&&Date.now()-at<TTL)return cache;
+ if(!K())return rss();
+ if(rssAt&&Date.now()-rssAt<1800e3){return cache||rss()}
+ try{return await full()}catch(e){console.warn('channel: Data API failed, fallback:',e.message);rssAt=Date.now();if(cache)return cache;return rss()}}
+async function full(){
  const pl='UU'+CHANNEL_ID.slice(2);const ids=[];let tok='';
  do{const x=await j(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=${pl}&key=${K()}${tok?'&pageToken='+tok:''}`);
   x.items.forEach(i=>ids.push(i.contentDetails.videoId));tok=x.nextPageToken}while(tok&&ids.length<5000);
@@ -35,6 +41,8 @@ export async function fetchChannel(){if(cache&&Date.now()-at<3600e3)return cache
   x.items.forEach(v=>{const s=v.snippet;out.push({id:v.id,title:s.title,desc:(s.description||'').slice(0,300),published:s.publishedAt,thumb:s.thumbnails?.high?.url||`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,dur:dur(v.contentDetails?.duration),live:s.liveBroadcastContent,wasLive:!!v.liveStreamingDetails,views:+(v.statistics?.viewCount||0)})})}
  out.sort((a,b)=>b.published.localeCompare(a.published));
  const cats=await buildCats(out);cache={count:out.length,source:'api',videos:out,categories:cats};at=Date.now();return cache}
-export async function searchChannel(q){if(!K()||!q)return [];if(Date.now()-lastSearch<5000)throw new Error('rate limited');lastSearch=Date.now();
+const local=async q=>{const t=q.toLowerCase().split(/\s+/).filter(Boolean);const v=(cache?.videos)||(await fetchVideos().catch(()=>[]));return v.filter(x=>t.every(w=>x.title.toLowerCase().includes(w))).slice(0,25)};
+export async function searchChannel(q){if(!q)return [];if(!K())return local(q);try{return await apiSearch(q)}catch(e){return local(q)}}
+async function apiSearch(q){if(Date.now()-lastSearch<5000)throw new Error('rate limited');lastSearch=Date.now();
  const x=await j(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=25&channelId=${CHANNEL_ID}&q=${encodeURIComponent(q.slice(0,80))}&key=${K()}`);
  return x.items.map(i=>({id:i.id.videoId,title:i.snippet.title,desc:i.snippet.description,published:i.snippet.publishedAt,thumb:i.snippet.thumbnails?.high?.url}))}

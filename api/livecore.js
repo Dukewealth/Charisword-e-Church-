@@ -1,5 +1,5 @@
 import {CHANNEL_ID,fetchVideos} from './feed.js';
-let cache={t:0,v:null};
+let cache={t:0,v:null};let apiDown=0;
 const unesc=s=>{try{return JSON.parse('"'+s+'"')}catch{return s}};
 const base=()=>({live:false,videoId:null,title:null,upcoming:null,embedFallback:`https://www.youtube.com/embed/live_stream?channel=${CHANNEL_ID}`});
 async function viaApi(key){
@@ -25,7 +25,7 @@ async function viaScrape(){
  return {...base(),source:'scrape',live,videoId:live?canon:null,title:live&&vd?unesc(vd[2]):null}}
 export async function fetchLive(){if(cache.v&&Date.now()-cache.t<60000)return cache.v;
  const key=process.env.YOUTUBE_API_KEY;let v=null;
- if(key){try{v=await viaApi(key)}catch(e){v=null}
+ if(key&&Date.now()-apiDown>1800e3){try{v=await viaApi(key)}catch(e){v=null;apiDown=Date.now()}
   if(!v||(!v.live&&!v.upcoming)){const s=await viaSearch(key).catch(()=>null);if(s)v={...(v||{}),...s}}}
  if(!v)v=await viaScrape();
  v.checkedAt=new Date().toISOString();cache={t:Date.now(),v};return v}
