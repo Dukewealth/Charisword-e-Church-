@@ -1,3 +1,4 @@
+import {checkName} from '../src/name.js';
 import {run,one,configured,kind} from './chatstore.js';import {fetchChannel,CATS} from './channelcore.js';import {fetchLive} from './livecore.js';
 export const CHANNELS=[['welcome','Welcome new brethren'],['general','Fellowship & conversation'],['prayer-requests','Share needs, we stand with you'],['testimonies','Tell what God has done'],['bible-study','Study the Word together'],['sunday-supergathering','Sunday SuperGathering fellowship'],['announcements','Official updates (read-only)']];
 const RO=new Set(['announcements']);const IDS=new Set(CHANNELS.map(c=>c[0]));
@@ -26,9 +27,9 @@ export async function older(ch,before){if(!IDS.has(ch))throw err(400,'bad channe
 export async function heartbeat(u){if(await one('GET','ban:'+u.uid))throw err(403,'You have been removed from the Brethren community',{banned:true});await one('HSET','pres',u.uid,JSON.stringify({name:u.name,av:u.av||null,ts:Date.now()}));
  const all=await one('HGETALL','pres');const out=[],off=[];const now=Date.now();for(let i=0;i<all.length;i+=2){try{const p=JSON.parse(all[i+1]);if(now-p.ts<45000)out.push({uid:all[i],name:p.name,av:p.av});else if(now-p.ts>30*86400e3)await one('HDEL','pres',all[i]);else off.push({uid:all[i],name:p.name,av:p.av,ts:p.ts})}catch(e){}}
  return {online:out,offline:off.sort((a,b)=>b.ts-a.ts).slice(0,100).map(({uid,name,av})=>({uid,name,av}))}}
-export function checkUser(b){const uid=String(b.uid||'');const name=clean(b.name).replace(/\s+/g,' ').slice(0,24);
- if(!/^[a-z0-9]{8,32}$/.test(uid))throw err(400,'bad uid');if(name.length<2)throw err(400,'Name must be at least 2 characters');
- if(/charisword\s*bot|admin|moderator/i.test(name)||BAD.test(name))throw err(400,'That name is not allowed');const av=typeof b.av==='string'&&/^\/[\w.-]+$/.test(b.av)?b.av:null;return {uid,name,av}}
+export function checkUser(b){const uid=String(b.uid||'');if(!/^[a-z0-9]{8,32}$/.test(uid))throw err(400,'bad uid');const c=checkName(b.name);if(!c.ok)throw err(400,c.error);const name=c.name;
+ // Only the member's own uploaded photo is accepted; no shared/default photos.
+ const av=typeof b.av==='string'&&b.av.startsWith('/api/avatar?u='+uid+'&v=')&&/^\/api\/avatar\?u=[a-z0-9]{8,32}&v=[a-z0-9]{1,12}$/.test(b.av)?b.av:null;return {uid,name,av}}
 async function limit(key,max,sec){const [n]=await run([['INCR',key],['EXPIRE',key,sec]]);return n>max}
 export async function join(u,ip){if(await one('GET','ban:'+u.uid))throw err(403,'You have been removed from the Brethren community',{banned:true});if(await limit('rlj:'+ip,10,600))throw err(429,'Too many joins, try later');
  const known=await one('HGET','users',u.uid);let prev={};try{prev=known?JSON.parse(known):{}}catch(e){}await one('HSET','users',u.uid,JSON.stringify({...prev,name:u.name,av:u.av||null,ts:Date.now(),st:prev.st||'new',joined:prev.joined||Date.now()}));

@@ -24,3 +24,11 @@ npx vercel --prod --token "$VERCEL_TOKEN"
 ## Environment variables
 - `YOUTUBE_API_KEY` — YouTube Data API v3 key (set in Vercel project env; never exposed to the client)
 - `VERCEL_TOKEN` — only for CLI deploys
+
+
+## Identity (v19)
+- No default member name or photo. Visitors are guests until they choose a display name in **Join the Brethren** (Brethren page) or Settings. Photo is optional; default is a neutral initials avatar.
+- Name rules live in `src/name.js` (shared by client and `api/chatcore.js`): 2–32 chars, normalised, no `Admin`/`Moderator`/`Charisword Bot` lookalikes.
+- Profile photos: `/api/avatar` (rewritten to `/api/chat?a=avatar`), WebP ≤150 KB, owned by a per-device key.
+- Log out wipes the local identity (new uid).
+- Navigation: Browse was removed; the logo opens the home dashboard. On mobile, Settings is opened from the header avatar.

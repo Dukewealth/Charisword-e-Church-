@@ -4,6 +4,6 @@
 import {resetProfile} from './profile.js';import {clearHistory} from './settings.js';import {clearList} from './mylist.js';
 // Kept on purpose: cw-settings (incl. sound preference), cw-sound (sound unlock), PWA install state.
 export const USER_KEYS=['cw-profile','cw-history','cw-mylist'];
-export function signOut(){clearHistory();clearList();resetProfile({signedOut:true,name:'Guest',av:null,joined:false});
+export function signOut(){clearHistory();clearList();resetProfile({signedOut:true});
  try{window.__bannerTitle=undefined}catch(e){}}
 export function signIn(){resetProfile({signedOut:false})}

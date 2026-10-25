@@ -12,6 +12,10 @@
  },
  "rewrites": [
   {
+   "source": "/api/avatar",
+   "destination": "/api/chat?a=avatar"
+  },
+  {
    "source": "/((?!api/).*)",
    "destination": "/index.html"
   }
