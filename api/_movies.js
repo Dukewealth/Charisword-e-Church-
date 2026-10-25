@@ -28,6 +28,17 @@ async function build(){const local=[];for(const s of LOCAL){const v=(await detai
  const foreign=(await details(FOREIGN)).map(v=>({...v,tag:v.channel}));
  const tm=new Map(TRAILERS);const trailers=(await details(TRAILERS.map(t=>t[0]))).map(v=>({...v,trailer:true,film:tm.get(v.id),watch:watch(tm.get(v.id)),tag:'Official trailer'}));
  return {rows:[{key:'local',name:'Local Christian Movies',vids:local},{key:'foreign',name:'Foreign Christian Movies',vids:foreign},{key:'trailers',name:'Trailers · Where to watch',vids:trailers}],channels:Object.entries(CHANNELS).map(([id,name])=>({id,name})),at:Date.now()}}
-export async function movies(){if(!K())throw new Error('not configured');if(cache&&Date.now()-at<TTL)return cache;
- if(!pending)pending=build().then(r=>{cache=r;at=Date.now();return r}).finally(()=>{pending=null});
+// Keyless fallback (Data API quota exhausted / no key): public playlist RSS + oEmbed (oEmbed fails for private/non-embeddable videos).
+const tx=(s,t)=>{const m=s.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`));return m?dec(m[1].replace(/<!\[CDATA\[|\]\]>/g,'')).trim():''};
+async function rss(pl,ch,tag){const r=await fetch('https://www.youtube.com/feeds/videos.xml?playlist_id='+pl);if(!r.ok)throw new Error('rss '+r.status);const x=await r.text();
+ return x.split('<entry>').slice(1).map(e=>({id:tx(e,'yt:videoId'),c:tx(e,'yt:channelId'),title:tx(e,'title'),desc:tx(e,'media:description').slice(0,300),published:tx(e,'published'),views:+((e.match(/views="(\d+)"/)||[])[1]||0)})).filter(v=>/^[\w-]{11}$/.test(v.id)&&v.c===ch&&!/trailer|teaser|bts|behind the scenes/i.test(v.title)).map(v=>({id:v.id,title:v.title,desc:v.desc,published:v.published,thumb:`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,dur:0,views:v.views,channel:CHANNELS[ch],chId:ch,tag}))}
+async function oe(id){try{const r=await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v='+id)}`);if(!r.ok)return null;const o=await r.json();return {id,title:dec(o.title),desc:'',published:'',thumb:`https://i.ytimg.com/vi/${id}/hqdefault.jpg`,dur:0,views:0,channel:o.author_name,chId:'oembed'}}catch{return null}}
+async function lite(){const local=(await Promise.all(LOCAL.map(s=>rss(s.pl,s.ch,s.tag).catch(()=>[])))).flat().sort((a,b)=>String(b.published).localeCompare(String(a.published)));
+ const foreign=(await Promise.all(FOREIGN.map(oe))).filter(Boolean).map(v=>({...v,tag:v.channel}));const tm=new Map(TRAILERS);
+ const trailers=(await Promise.all(TRAILERS.map(t=>oe(t[0])))).filter(Boolean).map(v=>({...v,trailer:true,film:tm.get(v.id),watch:watch(tm.get(v.id)),tag:'Official trailer'}));
+ if(!local.length&&!foreign.length&&!trailers.length)throw new Error('fallback empty');
+ return {rows:[{key:'local',name:'Local Christian Movies',vids:local},{key:'foreign',name:'Foreign Christian Movies',vids:foreign},{key:'trailers',name:'Trailers · Where to watch',vids:trailers}],channels:Object.entries(CHANNELS).map(([id,name])=>({id,name})),at:Date.now(),lite:true}}
+async function full(){if(!K())return lite();try{return await build()}catch(e){console.warn('movies: Data API failed, using RSS fallback:',e.message);return lite()}}
+export async function movies(){if(cache&&Date.now()-at<TTL)return cache;
+ if(!pending)pending=full().then(r=>{cache=r;at=r.lite?Date.now()-TTL+1800e3:Date.now();return r}).finally(()=>{pending=null});
  try{return await pending}catch(e){if(cache)return cache;throw e}}
