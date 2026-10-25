@@ -12,6 +12,10 @@
  },
  "rewrites": [
   {
+   "source": "/api/movies",
+   "destination": "/api/videos?a=movies"
+  },
+  {
    "source": "/api/avatar",
    "destination": "/api/chat?a=avatar"
   },

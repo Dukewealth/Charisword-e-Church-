@@ -39,3 +39,6 @@ npx vercel --prod --token "$VERCEL_TOKEN"
 - **Reports**: `reports` list (500 kept); admins see only the message the reporter attached, and only if it was written by the reported member.
 - **Auth**: every POST carries the device key (`avk`); sha256 stored at `uk:<uid>`, first use claims (TOFU).
 - **Presence**: `src/presence.js` heartbeats every 15s from any page (approved members only appear); powers the right rail, hero viewers, sidebar card and member list.
+
+## Movies v21
+`/api/movies` (rewritten to `/api/videos?a=movies`, logic in `api/_movies.js`) builds three rows from the YouTube Data API: Local (Mount Zion "ABATTOIR SERIES" playlist on Damilola Mike-Bamiloye's channel + "THE WINLOS MOVIES" playlist), Foreign (official free uploads: JESUS / Life of Jesus by Jesus Film Project, The Chosen S1), and Trailers (official trailers of paid films + JustWatch "Where to watch"). Every video is re-verified server-side: uploader channel must be in the allowlist, public and embeddable. Cached 6h in memory + CDN (s-maxage 21600). Plays in the standard player; works with My List and search.
