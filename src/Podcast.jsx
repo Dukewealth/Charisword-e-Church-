@@ -10,14 +10,17 @@ const savePos=(id,t,d)=>{const p=getPos();if(d&&t>d-15)delete p[id];else p[id]=M
 export const resumeAt=id=>getPos()[id]||0;
 let st={ep:null,playing:false,t:0,d:0,rate:1,full:false,err:null};const ls=new Set();const set=p=>{st={...st,...p};ls.forEach(f=>f())};
 export const usePlayer=()=>useSyncExternalStore(f=>{ls.add(f);return()=>ls.delete(f)},()=>st);
+// Resolve a short-lived direct URL (private R2 bucket, presigned) so the browser streams with native Range support.
+async function resolve(ep){try{const r=await fetch(ep.audio.replace('/audio/','/src/'),{cache:'no-store'});if(r.ok){const j=await r.json();if(typeof j.url==='string'&&/^(https:\/\/[a-f0-9]{32}\.r2\.cloudflarestorage\.com\/|\/api\/podcasts\/audio\/)/i.test(j.url))return j.url}}catch(e){}return ep.audio}
 let A=null;function audio(){if(A)return A;A=new Audio();A.preload='metadata';A.setAttribute('playsinline','');
  A.addEventListener('timeupdate',()=>{set({t:A.currentTime,d:A.duration||st.ep?.dur||0});if(st.ep&&Math.floor(A.currentTime)%5===0)savePos(st.ep.id,A.currentTime,A.duration)});
  A.addEventListener('play',()=>set({playing:true,err:null}));A.addEventListener('pause',()=>{set({playing:false});st.ep&&savePos(st.ep.id,A.currentTime,A.duration)});
- A.addEventListener('ended',()=>{st.ep&&savePos(st.ep.id,1e9,1);set({playing:false})});A.addEventListener('error',()=>set({playing:false,err:'This episode could not be loaded.'}));
+ A.addEventListener('ended',()=>{st.ep&&savePos(st.ep.id,1e9,1);set({playing:false})});A.addEventListener('error',()=>{const ep=st.ep;if(ep&&!st.retried){const t=A.currentTime||resumeAt(ep.id);set({retried:true});resolve(ep).then(u=>{if(st.ep?.id!==ep.id)return;A.src=u;A.addEventListener('loadedmetadata',()=>{A.currentTime=t},{once:true});A.play().catch(()=>{})});return}set({playing:false,err:'This episode could not be loaded.'})});
+ A.addEventListener('playing',()=>st.retried&&set({retried:false}));
  A.addEventListener('loadedmetadata',()=>{const r=resumeAt(st.ep?.id);if(r>5&&r<A.duration-15)A.currentTime=r;set({d:A.duration})});return A}
 export const pod={
  play(ep){if(!ep?.audio){set({ep,err:'This episode is too large to stream here yet — open it in Telegram.',playing:false});return}const a=audio();window.dispatchEvent(new Event('cw-pod-play'));
-  if(st.ep?.id!==ep.id){a.src=ep.audio;a.playbackRate=st.rate;set({ep,t:resumeAt(ep.id),d:ep.dur,err:null})}a.play().catch(()=>{});meta(ep)},
+  if(st.ep?.id!==ep.id){a.pause();set({ep,t:resumeAt(ep.id),d:ep.dur,err:null,retried:false});resolve(ep).then(u=>{if(st.ep?.id!==ep.id)return;a.src=u;a.playbackRate=st.rate;a.play().catch(()=>{})});meta(ep);return}a.play().catch(()=>{});meta(ep)},
  toggle(){const a=audio();a.paused?a.play().catch(()=>{}):a.pause()},skip(s){const a=audio();a.currentTime=Math.max(0,Math.min((a.duration||1e9)-1,a.currentTime+s))},
  seek(t){audio().currentTime=t},rate(r){audio().playbackRate=r;set({rate:r})},full(v){set({full:v})},close(){if(A){A.pause();st.ep&&savePos(st.ep.id,A.currentTime,A.duration);A.removeAttribute('src');A.load()}set({ep:null,playing:false,full:false})}};
 function meta(ep){if(!('mediaSession' in navigator))return;const art=ep.art?new URL(ep.art,location.href).href:new URL('/icon-512.png',location.href).href;

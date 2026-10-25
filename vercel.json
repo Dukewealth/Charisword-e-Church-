@@ -13,6 +13,7 @@
  "rewrites": [
   {"source": "/api/podcasts", "destination": "/api/videos?a=podcasts"},
   {"source": "/api/podcasts/audio/:id", "destination": "/api/videos?a=pa&id=:id"},
+  {"source": "/api/podcasts/src/:id", "destination": "/api/videos?a=ps&id=:id"},
   {"source": "/api/podcasts/art/:id", "destination": "/api/videos?a=pi&id=:id"},
   {"source": "/api/telegram-hook", "destination": "/api/videos?a=tghook"},
   {
@@ -34,7 +35,7 @@
    "headers": [
     {
      "key": "Content-Security-Policy",
-     "value": "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.telesco.pe https://i.ytimg.com https://*.ytimg.com https://img.youtube.com https://yt3.ggpht.com https://*.ggpht.com https://picsum.photos https://fastly.picsum.photos; media-src 'self' blob: https://*.googlevideo.com; connect-src 'self' https://www.youtube.com https://*.googlevideo.com https://accounts.google.com/gsi/; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com/gsi/; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+     "value": "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.telesco.pe https://i.ytimg.com https://*.ytimg.com https://img.youtube.com https://yt3.ggpht.com https://*.ggpht.com https://picsum.photos https://fastly.picsum.photos; media-src 'self' blob: https://*.r2.cloudflarestorage.com https://*.googlevideo.com; connect-src 'self' https://www.youtube.com https://*.googlevideo.com https://accounts.google.com/gsi/; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com/gsi/; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
     },
     {
      "key": "X-Content-Type-Options",
