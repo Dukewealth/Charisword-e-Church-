@@ -1,0 +1,45 @@
+// Direct messages between approved members: list, 1:1 view, block and report.
+import {useEffect,useRef,useState,useCallback} from 'react';import {api} from './chatapi.js';import {Avatar} from './Photo.jsx';
+const when=ts=>{const d=new Date(ts),n=new Date();const t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});return d.toDateString()===n.toDateString()?t:`${d.toLocaleDateString([],{month:'short',day:'numeric'})} ${t}`};
+export const Flag=({c='w-3.5 h-3.5'})=><svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>;
+export function useDmList(ok){const [list,setList]=useState([]);const t=useRef(0);
+ const refresh=useCallback(async()=>{if(!ok)return;try{const r=await api('dml',{body:{}});setList(r.dms||[])}catch(e){}},[ok]);
+ useEffect(()=>{if(!ok){setList([]);return}refresh();t.current=setInterval(()=>{if(document.visibilityState==='visible')refresh()},5000);return()=>clearInterval(t.current)},[ok,refresh]);
+ return {list,refresh}}
+export function DmList({ok,pending,dms,active,open}){return <><div className="px-2 pt-4 pb-1 text-[10px] uppercase tracking-wider text-white/35 flex items-center">Direct messages</div>
+ {!ok?<div className="px-2.5 py-1.5 text-[10.5px] text-white/35">{pending?'Available once you’re approved.':'Join to message brethren.'}</div>
+ :!dms.length?<div className="px-2.5 py-1.5 text-[10.5px] text-white/35 leading-snug">No conversations yet. Tap a member’s name or photo to send a message.</div>
+ :dms.map(d=><button key={d.uid} onClick={()=>open(d)} className={`dm-item w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left transition ${active===d.uid?'bg-white/[.08]':'hover:bg-white/[.04]'}`}><Avatar src={d.av} name={d.name} s={26}/>
+  <span className="min-w-0 flex-1"><span className={`block text-[11.5px] truncate ${d.unread||active===d.uid?'text-white font-semibold':'text-white/65'}`}>{d.name}</span><span className="block text-[9.5px] text-white/35 truncate">{d.mine?'You: ':''}{d.last}</span></span>
+  {d.unread>0&&active!==d.uid&&<span className="dm-badge min-w-[18px] h-[18px] px-1 rounded-full grad text-black text-[9.5px] font-bold grid place-items-center">{d.unread>9?'9+':d.unread}</span>}</button>)}</>}
+export function Report({r,close,done}){const [reason,setReason]=useState('spam');const [note,setNote]=useState('');const [busy,setBusy]=useState(false);const [e,setE]=useState('');
+ const go=async()=>{setBusy(true);setE('');try{await api('report',{body:{peer:r.peer.uid,reason,note,...(r.id?{id:r.id}:{}),...(r.ch?{ch:r.ch}:{})}});done('Thanks — a moderator will review your report.');close()}catch(x){setE(x.message);setBusy(false)}};
+ return <div className="fixed inset-0 z-[70] bg-black/70 grid place-items-center p-4" onClick={close}><div role="dialog" aria-label="Report" onClick={x=>x.stopPropagation()} className="report-modal w-full max-w-[360px] rounded-2xl bg-[#1c1d21] ring-1 ring-white/10 p-5 fade">
+  <div className="text-[14px] font-semibold">Report {r.peer.name}</div><p className="mt-1 text-[11px] text-white/50">{r.id?'This message will be shared with moderators.':'Moderators will see your report. Your private messages stay private.'}</p>
+  <div className="mt-3 grid grid-cols-2 gap-1.5">{[['spam','Spam'],['harassment','Harassment'],['inappropriate','Inappropriate'],['other','Other']].map(([k,l])=><button key={k} onClick={()=>setReason(k)} className={`h-9 rounded-lg text-[11.5px] ${reason===k?'grad text-black font-semibold':'bg-white/[.06] text-white/70'}`}>{l}</button>)}</div>
+  <textarea value={note} onChange={x=>setNote(x.target.value)} maxLength={300} rows={3} placeholder="Anything else? (optional)" className="mt-3 w-full rounded-xl bg-white/[.06] ring-1 ring-white/10 focus:ring-brand/60 outline-none p-3 text-[12px] resize-none"/>
+  {e&&<div className="mt-2 text-[11px] text-brand">{e}</div>}
+  <div className="mt-3 flex justify-end gap-2"><button onClick={close} className="h-9 px-4 rounded-lg bg-white/[.06] text-[12px]">Cancel</button><button disabled={busy} onClick={go} className="h-9 px-4 rounded-lg grad text-black font-semibold text-[12px] disabled:opacity-50">Send report</button></div></div></div>}
+export default function Dm({peer,me,onMenu,onSeen}){const [d,setD]=useState({messages:[],v:null});const [text,setText]=useState('');const [err,setErr]=useState('');const [rep,setRep]=useState(null);const [note,setNote]=useState('');const box=useRef(null);const vr=useRef(null);const stick=useRef(true);const seen=useRef(onSeen);seen.current=onSeen;
+ const pull=useCallback(async(force)=>{try{const r=await api('dmget',{body:{peer:peer.uid,...(!force&&vr.current!=null?{v:String(vr.current)}:{})}});setErr('');
+  if(r.same){setD(x=>({...x,iBlocked:r.iBlocked,theyBlocked:r.theyBlocked}));return}vr.current=r.v;setD(r);seen.current?.()}catch(e){setErr(e.message)}},[peer.uid]);
+ useEffect(()=>{vr.current=null;pull(true);const t=setInterval(()=>{if(document.visibilityState==='visible')pull()},1500);return()=>clearInterval(t)},[pull]);
+ useEffect(()=>{const b=box.current;if(b&&stick.current)b.scrollTop=b.scrollHeight},[d.messages]);
+ const flash=t=>{setNote(t);setTimeout(()=>setNote(''),3500)};
+ const send=async e=>{e.preventDefault();const t=text.trim();if(!t)return;setText('');stick.current=true;try{await api('dmsend',{body:{peer:peer.uid,text:t}});pull(true)}catch(x){flash(x.message);if(x.status!==403)setText(t)}};
+ const block=async()=>{const on=!d.iBlocked;if(on&&!confirm(`Block ${peer.name}? They won’t be able to message you.`))return;try{await api('block',{body:{peer:peer.uid,on:on?'1':'0'}});flash(on?`${peer.name} is blocked`:`${peer.name} is unblocked`);pull(true)}catch(x){flash(x.message)}};
+ const p=d.peer||peer;const off=d.iBlocked||d.theyBlocked;
+ return <section className="dm-view flex-1 min-w-0 flex flex-col">
+  <header className="h-12 shrink-0 flex items-center gap-2.5 px-4 border-b border-white/[.06]"><button onClick={onMenu} aria-label="channels" className="md:hidden -ml-1 mr-0.5 text-white/70"><svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+   <Avatar src={p.av} name={p.name} s={26}/><span className="font-semibold text-[13px] truncate">{p.name}</span><span className="hidden sm:inline text-[10.5px] text-white/40 border-l border-white/10 pl-3">Direct message</span>
+   <div className="ml-auto flex gap-1"><button onClick={block} className="dm-block h-8 px-2.5 rounded-lg text-[11px] bg-white/[.05] hover:bg-white/10 text-white/75">{d.iBlocked?'Unblock':'Block'}</button><button onClick={()=>setRep({peer:p})} className="dm-report h-8 px-2.5 rounded-lg text-[11px] bg-white/[.05] hover:bg-white/10 text-white/75 inline-flex items-center gap-1"><Flag/>Report</button></div></header>
+  <div ref={box} onScroll={e=>{const b=e.currentTarget;stick.current=b.scrollHeight-b.scrollTop-b.clientHeight<80}} className="flex-1 min-h-0 overflow-y-auto noscroll px-4 py-4 space-y-2">
+   <div className="text-center pb-3"><div className="inline-block"><Avatar src={p.av} name={p.name} s={56}/></div><div className="mt-2 text-[14px] font-semibold">{p.name}</div><div className="text-[10.5px] text-white/40">Only you and {p.name} can see this conversation.</div></div>
+   {d.messages.map(m=>{const mine=m.uid===me.uid;return <div key={m.id} className={`dm-msg group flex ${mine?'justify-end':'justify-start'}`}><div className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-[12.5px] leading-relaxed whitespace-pre-wrap break-words ${mine?'grad text-black rounded-br-md':'bg-white/[.07] text-white/90 rounded-bl-md'}`}>{m.text}<div className={`mt-0.5 text-[9px] ${mine?'text-black/55':'text-white/35'}`}>{when(m.ts)}{!mine&&<button onClick={()=>setRep({peer:p,id:m.id})} className="ml-2 underline opacity-0 group-hover:opacity-100 focus:opacity-100 max-md:opacity-60">Report</button>}</div></div></div>})}
+  </div>
+  {(err||note)&&<div className="mx-4 mb-2 text-[11px] rounded-lg px-3 py-2 bg-brand/[.12]">{note||err}</div>}
+  <form onSubmit={send} className="p-3 pt-0 shrink-0"><div className="flex items-center gap-2 bg-white/[.06] ring-1 ring-white/10 focus-within:ring-brand/60 px-4 rounded-xl">
+   <input value={text} onChange={e=>setText(e.target.value)} maxLength={1000} disabled={off} placeholder={d.iBlocked?'You blocked this member':d.theyBlocked?'You can’t message this member':`Message ${p.name}`} className="dm-input flex-1 bg-transparent outline-none h-11 text-[12.5px] placeholder-white/35 min-w-0"/>
+   <button disabled={!text.trim()||off} aria-label="send" className="w-8 h-8 rounded-lg grad text-black grid place-items-center disabled:opacity-30"><svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></form>
+  {rep&&<Report r={rep} close={()=>setRep(null)} done={flash}/>}
+ </section>}

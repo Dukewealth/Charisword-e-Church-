@@ -32,3 +32,10 @@ npx vercel --prod --token "$VERCEL_TOKEN"
 - Profile photos: `/api/avatar` (rewritten to `/api/chat?a=avatar`), WebP ≤150 KB, owned by a per-device key.
 - Log out wipes the local identity (new uid).
 - Navigation: Browse was removed; the logo opens the home dashboard. On mobile, Settings is opened from the header avatar.
+
+## Brethren social v20
+- **Join approval**: joining creates a *pending* request (`users.st='pending'`). Pending members read every channel but cannot post, react or DM; a "Waiting for approval" banner shows. Admin → *Join requests* approves/declines (declined can re-request after 1h). The bot welcome posts on approval. No per-post hold any more; bot moderation, mute and ban unchanged.
+- **Direct messages** (`api/_dm.js`): approved members only; `dm:<a.b>:ids|m|v`, index `dmi:<uid>`, unread `dmu:<uid>`, blocks `blk:<uid>`. Only the two participants can read (server derives the conversation from the authenticated uid). Limits: 8 msgs/10s per user, 20/10s per IP, 15 new conversations/hour, 1000 chars, bad words/links/repeats rejected. Client polls (list 5s, open DM 1.5s).
+- **Reports**: `reports` list (500 kept); admins see only the message the reporter attached, and only if it was written by the reported member.
+- **Auth**: every POST carries the device key (`avk`); sha256 stored at `uk:<uid>`, first use claims (TOFU).
+- **Presence**: `src/presence.js` heartbeats every 15s from any page (approved members only appear); powers the right rail, hero viewers, sidebar card and member list.

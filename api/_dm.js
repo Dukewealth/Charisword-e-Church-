@@ -1,0 +1,45 @@
+// Direct messages, blocks and reports. Only the two participants can read a conversation;
+// every call is authenticated by the member's device key (see auth() in chatcore.js).
+import {run,one} from './chatstore.js';
+const UID=/^[a-z0-9]{8,32}$/;const MID=/^[\w]{6,20}$/;const MAX=500;
+const J=x=>{try{return JSON.parse(x)}catch(e){return null}};
+const cid=(a,b)=>a<b?a+'.'+b:b+'.'+a;
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const REASONS=new Set(['spam','harassment','inappropriate','other']);
+export function makeDm({err,limit,getUser,BAD,LINK,OKLINK,clean}){
+ const peerOf=async(me,b,needOk=true)=>{const p=String(b.peer||'');if(!UID.test(p))throw err(400,'bad member');if(p===me.uid)throw err(400,'You cannot message yourself');
+  const u=await getUser(p);if(!u||(needOk&&u.st!=='ok'))throw err(404,'Member not found');return {uid:p,name:u.name,av:u.av||null}};
+ const blocked=async(a,b)=>{const [x,y]=await run([['HGET','blk:'+a,b],['HGET','blk:'+b,a]]);return {iBlocked:!!x,theyBlocked:!!y}};
+ async function list(me){const [ix,un]=await run([['HGETALL','dmi:'+me.uid],['HGETALL','dmu:'+me.uid]]);const unread={};for(let i=0;i<un.length;i+=2)unread[un[i]]=+un[i+1]||0;
+  const out=[];for(let i=0;i<ix.length;i+=2){const x=J(ix[i+1]);const u=await getUser(ix[i]);if(!x||!u)continue;out.push({uid:ix[i],name:u.name,av:u.av||null,ts:x.ts,last:x.last,mine:x.from===me.uid,unread:unread[ix[i]]||0})}
+  out.sort((a,b)=>b.ts-a.ts);return {dms:out.slice(0,100),unread:out.reduce((n,d)=>n+d.unread,0)}}
+ async function get(me,b){const peer=await peerOf(me,b,false);const k='dm:'+cid(me.uid,peer.uid);const cv=+(await one('GET',k+':v')||0);const bl=await blocked(me.uid,peer.uid);
+  await one('HDEL','dmu:'+me.uid,peer.uid);
+  if(b.v!=null&&String(b.v)===String(cv))return {same:true,v:cv,...bl};
+  const ids=await one('LRANGE',k+':ids',-100,-1);let ms=[];if(ids.length){const raw=await one('HMGET',k+':m',...ids);ms=raw.map(J).filter(Boolean)}
+  return {v:cv,peer,messages:ms,...bl}}
+ async function send(me,b,ip){const peer=await peerOf(me,b);if(typeof b.text!=='string')throw err(400,'bad text');if(b.text.length>1000)throw err(400,'Message too long (max 1000 characters)');
+  const text=clean(b.text);if(!text)throw err(400,'Empty message');
+  if(await one('GET','ban:'+peer.uid))throw err(404,'Member not found');
+  const bl=await blocked(me.uid,peer.uid);if(bl.iBlocked)throw err(403,'You blocked this member — unblock them to send a message');if(bl.theyBlocked)throw err(403,'You can’t message this member');
+  const mt=await one('TTL','mute:'+me.uid);if(mt>0)throw err(403,`You are muted for ${Math.ceil(mt/60)} more minute(s)`,{muted:mt});
+  if(await limit('rldmip:'+ip,20,10)||await limit('rldm:'+me.uid,8,10))throw err(429,'Slow down a little');
+  const known=await one('HEXISTS','dmi:'+me.uid,peer.uid);if(!known&&await limit('rldn:'+me.uid,15,3600))throw err(429,'You have started too many new conversations — try again later');
+  if(BAD.test(text))throw err(400,'Message not sent: please keep to the community rules (inappropriate language)');
+  if((text.match(LINK)||[]).some(l=>!OKLINK.test(l)))throw err(400,'Message not sent: outside links are not allowed');
+  const last=await one('GET','dml:'+me.uid);await one('SET','dml:'+me.uid,text.toLowerCase(),'EX',30);if(last===text.toLowerCase()&&text.length>3)throw err(400,'Message not sent: repeated message');
+  const k='dm:'+cid(me.uid,peer.uid);const m={id:newId(),uid:me.uid,name:me.name,av:me.av||null,text,ts:Date.now()};const ix=JSON.stringify({ts:m.ts,last:text.slice(0,80),from:me.uid});
+  await run([['RPUSH',k+':ids',m.id],['LTRIM',k+':ids',-MAX,-1],['HSET',k+':m',m.id,JSON.stringify(m)],['INCR',k+':v'],['HSET','dmi:'+me.uid,peer.uid,ix],['HSET','dmi:'+peer.uid,me.uid,ix],['HINCRBY','dmu:'+peer.uid,me.uid,1]]);
+  return {message:m}}
+ async function block(me,b){const peer=await peerOf(me,b,false);if(b.on==='1')await one('HSET','blk:'+me.uid,peer.uid,'1');else await one('HDEL','blk:'+me.uid,peer.uid);return {ok:true,iBlocked:b.on==='1'}}
+ async function report(me,b,ip){const peer=await peerOf(me,b,false);const reason=String(b.reason||'other');if(!REASONS.has(reason))throw err(400,'bad reason');
+  if(await limit('rlrep:'+me.uid,10,3600)||await limit('rlrepip:'+ip,20,3600))throw err(429,'Too many reports — try again later');
+  const note=clean(String(b.note||'')).slice(0,300);let msg=null;
+  if(b.id!=null){const id=String(b.id);if(!MID.test(id))throw err(400,'bad id');let r=null,where=null;
+   if(b.ch){const ch=String(b.ch);if(!/^[a-z-]{2,30}$/.test(ch))throw err(400,'bad channel');r=J(await one('HGET','c:'+ch+':m',id));where='#'+ch}
+   else{r=J(await one('HGET','dm:'+cid(me.uid,peer.uid)+':m',id));where='DM'}
+   // Only content from the reported member, in a conversation/channel the reporter can see, is attached.
+   if(!r||r.uid!==peer.uid)throw err(404,'Message not found');msg={id:r.id,text:String(r.orig||r.text||'').slice(0,1000),ts:r.ts,where}}
+  const rep={id:newId(),ts:Date.now(),by:me.uid,byName:me.name,peer:peer.uid,peerName:peer.name,reason,note,msg,open:true};
+  await run([['LPUSH','reports',JSON.stringify(rep)],['LTRIM','reports',0,499]]);return {ok:true}}
+ return {list,get,send,block,report}}

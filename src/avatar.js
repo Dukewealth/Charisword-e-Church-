@@ -2,7 +2,7 @@
 import {getProfile,setProfile} from './profile.js';
 export const MAX_IN=5*1024*1024,MAX_OUT=150*1024;const TYPES=/^image\/(jpeg|png|webp|gif|avif|heic|heif|bmp)$/;
 const isCustom=av=>typeof av==='string'&&av.startsWith('/api/avatar?');export {isCustom};
-function key(){const p=getProfile();if(typeof p.avk==='string'&&/^[A-Za-z0-9_-]{32,64}$/.test(p.avk))return p.avk;
+export function key(){const p=getProfile();if(typeof p.avk==='string'&&/^[A-Za-z0-9_-]{32,64}$/.test(p.avk))return p.avk;
  const k=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');setProfile({avk:k});return k}
 async function decode(file){if('createImageBitmap' in window){try{return await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){}}
  const url=URL.createObjectURL(file);try{const img=new Image();img.decoding='async';img.src=url;await img.decode();return img}finally{setTimeout(()=>URL.revokeObjectURL(url),0)}}
