@@ -2,7 +2,7 @@
 // {v:1, items:[{id, at}]} — a server adapter can merge by id/at when Google sign-in lands.
 import {useEffect,useState} from 'react';
 const K='cw-mylist';const subs=new Set();const tsubs=new Set();
-const ok=id=>typeof id==='string'&&/^[\w-]{11}$/.test(id);
+const ok=id=>typeof id==='string'&&/^([\w-]{11}|p\d{1,9})$/.test(id);
 function load(){try{const d=JSON.parse(localStorage.getItem(K)||'null');if(d&&d.v===1&&Array.isArray(d.items))return d.items.filter(i=>i&&ok(i.id))}catch(e){}return []}
 let items=load();
 const save=()=>{try{localStorage.setItem(K,JSON.stringify({v:1,items}))}catch(e){}const ids=items.map(i=>i.id);subs.forEach(f=>f(ids))};

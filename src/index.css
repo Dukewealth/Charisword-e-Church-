@@ -53,3 +53,11 @@ body{font-family:Inter,system-ui,sans-serif;color:#fff}
 }
 @media (prefers-reduced-motion: reduce){.hero{transition:none}.below-hero{transition:opacity .2s}}
 .sb-c.sb-open .sb-lbl,.sb-c.sb-open .sb-card{animation:sbfade .3s ease .2s both}@keyframes sbfade{from{opacity:0}to{opacity:1}}
+/* v22 immersive playback: overlay player fills the whole screen (fullscreen or iOS full-viewport fallback) */
+.cw-immersive,.cw-immersive body{overflow:hidden;overscroll-behavior:none}
+.cw-immersive .curtain[data-mode=overlay]{padding:0!important;box-shadow:none}
+.cw-immersive .curtain[data-mode=overlay]>*{border-radius:0!important}
+.pod-seek{-webkit-appearance:none;appearance:none;height:4px;border-radius:4px;background:linear-gradient(90deg,#ffb000 var(--p),rgba(255,255,255,.15) var(--p));outline:none}
+.pod-seek::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,176,0,.25)}
+.pod-seek::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff}
+body:has(.pod-mini) main{padding-bottom:9rem!important}

@@ -42,3 +42,11 @@ npx vercel --prod --token "$VERCEL_TOKEN"
 
 ## Movies v21
 `/api/movies` (rewritten to `/api/videos?a=movies`, logic in `api/_movies.js`) builds three rows from the YouTube Data API: Local (Mount Zion "ABATTOIR SERIES" playlist on Damilola Mike-Bamiloye's channel + "THE WINLOS MOVIES" playlist), Foreign (official free uploads: JESUS / Life of Jesus by Jesus Film Project, The Chosen S1), and Trailers (official trailers of paid films + JustWatch "Where to watch"). Every video is re-verified server-side: uploader channel must be in the allowlist, public and embeddable. Cached 6h in memory + CDN (s-maxage 21600). Plays in the standard player; works with My List and search.
+
+## v22 — Fullscreen playback, Movies preview, Podcast
+- Explicit Play requests true fullscreen from the gesture (landscape lock on touch devices; immersive full-viewport fallback on iOS). Esc/Back exits.
+- Movies hero autoplays a muted-policy-compliant preview clip of the featured film.
+- Podcast page (`/api/podcasts` → `api/videos?a=podcasts`) sourced from Telegram @cwaudiohub via a bot webhook (`/api/telegram-hook`). Audio/flyers are proxied from api.telegram.org only (`/api/podcasts/audio/:id`, `/api/podcasts/art/:id`), 2 MB range chunks; the token never reaches the browser.
+- Env needed: `TELEGRAM_BOT_TOKEN` (bot must be an admin of @cwaudiohub) and `TELEGRAM_WEBHOOK_SECRET` (16+ chars). Then:
+  `curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" -d url=https://charisword-echurch.vercel.app/api/telegram-hook -d secret_token=$TELEGRAM_WEBHOOK_SECRET -d 'allowed_updates=["channel_post","edited_channel_post"]'`
+- Limits: Bot API can't read history (only new posts after setup) and can't serve files >20 MB (shown as "Open in Telegram"). Full backfill needs MTProto (TELEGRAM_API_ID/API_HASH).
