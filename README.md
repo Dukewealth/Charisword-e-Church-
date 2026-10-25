@@ -57,3 +57,9 @@ npx vercel --prod --token "$VERCEL_TOKEN"
 - `scripts/podsync/session.py`: makes `TELEGRAM_SESSION`. The code comes from `TELEGRAM_CODE`, the file in `TELEGRAM_CODE_FILE`, or stdin. The session is written to a 0600 file and never printed.
 - App: `/api/podcasts/src/:id` returns a 4-hour presigned R2 URL and the player streams it directly, with native Range. Flyers redirect to a presigned URL. The bucket stays private. The Telegram bot webhook remains as an optional fallback.
 - Vercel env for the app: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Use a read-only R2 token.
+
+## v24 — Always-fresh PWA, hidden features
+- `src/update.js` checks for a new service worker and `/version.json` on load, on focus or visibility change, and every 3 minutes. When it finds one it shows "New update available · Refresh". The update auto-applies on the next in-app navigation, when the tab is hidden, or after 90 seconds idle. It never interrupts video or podcast playback.
+- `public/sw-extra.js` (imported by the SW): when it activates, it pings open tabs. Tabs that don't answer are pre-v24 builds and get reloaded onto the new version. Stale non-Workbox caches are deleted. `public/registerSW.js` is kept for HTML cached by old builds.
+- Headers: `index.html`, SPA routes, `sw.js`, `version.json` and the manifest are no-cache. `/assets/*` is immutable.
+- `src/flags.js`: `FLAGS.myList` and `FLAGS.comingSoon` (both false). Set either to true to restore it. Hidden routes redirect to Home.

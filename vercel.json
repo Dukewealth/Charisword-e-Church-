@@ -11,11 +11,26 @@
   }
  },
  "rewrites": [
-  {"source": "/api/podcasts", "destination": "/api/videos?a=podcasts"},
-  {"source": "/api/podcasts/audio/:id", "destination": "/api/videos?a=pa&id=:id"},
-  {"source": "/api/podcasts/src/:id", "destination": "/api/videos?a=ps&id=:id"},
-  {"source": "/api/podcasts/art/:id", "destination": "/api/videos?a=pi&id=:id"},
-  {"source": "/api/telegram-hook", "destination": "/api/videos?a=tghook"},
+  {
+   "source": "/api/podcasts",
+   "destination": "/api/videos?a=podcasts"
+  },
+  {
+   "source": "/api/podcasts/audio/:id",
+   "destination": "/api/videos?a=pa&id=:id"
+  },
+  {
+   "source": "/api/podcasts/src/:id",
+   "destination": "/api/videos?a=ps&id=:id"
+  },
+  {
+   "source": "/api/podcasts/art/:id",
+   "destination": "/api/videos?a=pi&id=:id"
+  },
+  {
+   "source": "/api/telegram-hook",
+   "destination": "/api/videos?a=tghook"
+  },
   {
    "source": "/api/movies",
    "destination": "/api/videos?a=movies"
@@ -60,6 +75,33 @@
     {
      "key": "Cross-Origin-Opener-Policy",
      "value": "same-origin-allow-popups"
+    }
+   ]
+  },
+  {
+   "source": "/((?!assets/|api/).*)",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-cache"
+    }
+   ]
+  },
+  {
+   "source": "/assets/(.*)",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "public, max-age=31536000, immutable"
+    }
+   ]
+  },
+  {
+   "source": "/(sw.js|sw-extra.js|registerSW.js|version.json|index.html|manifest.webmanifest)",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-cache, no-store, must-revalidate"
     }
    ]
   }

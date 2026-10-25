@@ -18,6 +18,7 @@ let A=null;function audio(){if(A)return A;A=new Audio();A.preload='metadata';A.s
  A.addEventListener('ended',()=>{st.ep&&savePos(st.ep.id,1e9,1);set({playing:false})});A.addEventListener('error',()=>{const ep=st.ep;if(ep&&!st.retried){const t=A.currentTime||resumeAt(ep.id);set({retried:true});resolve(ep).then(u=>{if(st.ep?.id!==ep.id)return;A.src=u;A.addEventListener('loadedmetadata',()=>{A.currentTime=t},{once:true});A.play().catch(()=>{})});return}set({playing:false,err:'This episode could not be loaded.'})});
  A.addEventListener('playing',()=>st.retried&&set({retried:false}));
  A.addEventListener('loadedmetadata',()=>{const r=resumeAt(st.ep?.id);if(r>5&&r<A.duration-15)A.currentTime=r;set({d:A.duration})});return A}
+export const podPlaying=()=>st.playing;
 export const pod={
  play(ep){if(!ep?.audio){set({ep,err:'This episode is too large to stream here yet — open it in Telegram.',playing:false});return}const a=audio();window.dispatchEvent(new Event('cw-pod-play'));
   if(st.ep?.id!==ep.id){a.pause();set({ep,t:resumeAt(ep.id),d:ep.dur,err:null,retried:false});resolve(ep).then(u=>{if(st.ep?.id!==ep.id)return;a.src=u;a.playbackRate=st.rate;a.play().catch(()=>{})});meta(ep);return}a.play().catch(()=>{});meta(ep)},
