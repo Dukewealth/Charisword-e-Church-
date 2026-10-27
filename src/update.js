@@ -4,7 +4,6 @@
 //  2) /version.json (no-cache) compared with the build id baked into this bundle — works even where SW is unavailable.
 // Either sets `ready`; the toast offers Refresh, and the update auto-applies on the next in-app navigation or when idle/hidden.
 import {useSyncExternalStore} from 'react';
-/* global __BUILD_ID__ */
 export const BUILD=typeof __BUILD_ID__!=='undefined'?__BUILD_ID__:'dev';
 let ready=false,busy=()=>false;const subs=new Set();const set=v=>{if(ready===v)return;ready=v;subs.forEach(f=>f())};
 export const useUpdate=()=>useSyncExternalStore(f=>{subs.add(f);return()=>subs.delete(f)},()=>ready);

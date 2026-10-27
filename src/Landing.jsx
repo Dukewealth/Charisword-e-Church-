@@ -52,7 +52,7 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
    {needTap&&!playing&&pos==='down'&&<button onClick={tapPlay} className="tap-play absolute inset-0 grid place-items-center bg-black/40"><span className="flex flex-col items-center gap-3"><span className="grad w-20 h-20 rounded-full grid place-items-center text-black text-3xl shadow-[0_0_40px_rgba(255,106,0,.6)]">▶</span><span className="text-xs tracking-widest uppercase text-white/80">Tap to play</span></span></button>}
    {live&&mode!=='overlay'&&<span className="live-badge absolute top-4 right-4 flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full grad text-black shadow-lg"><span className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-black animate-ping"/><span className="relative w-2 h-2 rounded-full bg-black"/></span>LIVE</span>}
    {videoId&&mode!=='overlay'&&<FrameList id={videoId} live={live}/>}
-   {mode==='overlay'&&<Chrome pl={pl} playing={playing} live={live} onBack={lift}/>}{false&&<button onClick={lift} aria-label="close" className={`absolute top-4 ${live?'right-24':'right-4'} w-9 h-9 rounded-full bg-black/50 backdrop-blur ring-1 ring-white/20 grid place-items-center hover:bg-black/70`}>✕</button>}
+   {mode==='overlay'&&<Chrome pl={pl} playing={playing} live={live} onBack={lift}/>}
    {mode!=='overlay'&&<button onClick={lift} aria-label="continue" className="chev absolute bottom-3 left-1/2 -translate-x-1/2 w-10 h-10 grid place-items-center text-white/80 hover:text-white drop-shadow"><svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M6 15l6-6 6 6"/></svg></button>}
    {pos==='down'&&<SoundPill className={mode==='overlay'?'absolute bottom-16 right-4':undefined}/>}
   </div></div></div>}
@@ -70,7 +70,7 @@ function Chrome({pl,playing,live,onBack}){const [show,setShow]=useState(true);co
   const f=()=>setFs(!!document.fullscreenElement);document.addEventListener('fullscreenchange',f);
   const k=e=>{const p=pl.current;if(!p)return;if(e.key==='k'||e.key==='K'){toggle();}else if(e.key==='ArrowRight'&&!live){p.seekTo(p.getCurrentTime()+10,true);poke()}else if(e.key==='ArrowLeft'&&!live){p.seekTo(Math.max(0,p.getCurrentTime()-10),true);poke()}else if(e.key==='m'){mute()}};addEventListener('keydown',k);
   return()=>{clearInterval(i);clearTimeout(hide.current);document.removeEventListener('fullscreenchange',f);removeEventListener('keydown',k)}},[]); // eslint-disable-line react-hooks/exhaustive-deps -- mount-only timers; player read via ref
- useEffect(()=>{if(!playing){setShow(true);clearTimeout(hide.current)}else poke()},[playing]); // eslint-disable-line react-hooks/exhaustive-deps -- poke is stable in effect
+ useEffect(()=>{if(!playing){setShow(true);clearTimeout(hide.current)}else poke()},[playing]);  
  const toggle=()=>{const p=pl.current;try{p.getPlayerState()===1?p.pauseVideo():p.playVideo()}catch(e){}poke()};
  const mute=()=>{const p=pl.current;try{if(p.isMuted()){p.unMute();p.setVolume(100)}else p.mute();setMuted(p.isMuted())}catch(e){}poke()};
  const skip=n=>{const p=pl.current;try{p.seekTo(Math.max(0,p.getCurrentTime()+n),true)}catch(e){}poke()};
