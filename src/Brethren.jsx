@@ -12,7 +12,7 @@ export default function Brethren(){const me=useProfile();const [ch,setCh]=useSta
  const seq=useRef(0);const applied=useRef(0);const ctl=useRef(null);const [loadedCh,setLoadedCh]=useState(null);
  const pull=useCallback(async(force)=>{const c=chRef.current;const n=++seq.current;if(force&&ctl.current)ctl.current.abort();const ac=new AbortController();if(force)ctl.current=ac;const v0=force?null:ver.current;
   try{const r=await api('state',{ch:c,v:v0,signal:ac.signal});if(c!==chRef.current||n<applied.current)return;if(r.same&&String(v0)!==String(ver.current))return;applied.current=n;setSt({phase:'ok'});if(r.same)return;setLoadedCh(c);ver.current=r.v;setMsgs(r.messages||[]);setMine(r.mine||[]);setPins(r.pins||[]);setMore(!!r.more);setPinned(r.pinned)}
-  catch(e){if(e.name==='AbortError'||c!==chRef.current)return;setSt({phase:e.status===503?'unconfigured':'offline',msg:e.message})}},[me.uid]);
+  catch(e){if(e.name==='AbortError'||c!==chRef.current)return;setSt({phase:e.status===503?'unconfigured':'offline',msg:e.message})}},[]);
  const unconf=st.phase==='unconfigured';
  useEffect(()=>{ver.current=null;setMsgs([]);setOld([]);setOldMore(null);setPinned(null);setPins([]);setMine([]);setMore(false);setLoadedCh(null);stick.current=true;pull(true);let t,dead=false;const loop=()=>{t=setTimeout(async()=>{if(document.visibilityState==='visible')await pull();if(!dead)loop()},unconf?10000:1500)};loop();return()=>{dead=true;clearTimeout(t);ctl.current?.abort()}},[ch,unconf,pull]);
  const ok=joined&&me.st==='ok';const pending=joined&&me.st!=='ok';const dms=useDmList(ok);
