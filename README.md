@@ -53,7 +53,7 @@ npx vercel --prod --token "$VERCEL_TOKEN"
 
 ## v23 — Podcast mirror in Cloudflare R2
 - `scripts/podsync/sync.py` (Telethon, user session over MTProto): back-catalogue import plus incremental sync of @cwaudiohub. Any file size; flyer pairing matches `api/_podcasts.js`. Uploads `podcasts/<id>.<ext>` and `flyers/<id>.jpg` to R2 and writes `pod:eps` in KV. Resume point is `pod:sync`. Re-runs skip anything already in R2.
-- `.github/workflows/podsync.yml` (staged at `scripts/podsync/workflow/podsync.yml` until a token with Workflows: write copies it in): runs every 15 min plus manual dispatch (`limit`, `dry_run`). It does nothing until the secrets exist.
+- `.github/workflows/podsync.yml` (mirror at `scripts/podsync/workflow/podsync.yml`): runs every 15 min plus manual dispatch (`channels`, `limit`, `dry_run`). If `TELEGRAM_SESSION` or `R2_BUCKET` secrets are missing, the job exits successfully with a notice (no sync).
 - `scripts/podsync/session.py`: makes `TELEGRAM_SESSION`. The code comes from `TELEGRAM_CODE`, the file in `TELEGRAM_CODE_FILE`, or stdin. The session is written to a 0600 file and never printed.
 - App: `/api/podcasts/src/:id` returns a 4-hour presigned R2 URL and the player streams it directly, with native Range. Flyers redirect to a presigned URL. The bucket stays private. The Telegram bot webhook remains as an optional fallback.
 - Vercel env for the app: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Use a read-only R2 token.
