@@ -15,7 +15,8 @@ export async function applyUpdate(){if(applying)return;applying=true;try{session
   await new Promise(r=>{navigator.serviceWorker.addEventListener('controllerchange',r,{once:true});w.addEventListener('statechange',()=>w.state==='activated'&&r())})}})(),new Promise(r=>setTimeout(r,10000))])}}catch(e){}
  location.reload()}
 export function maybeApply(){if(ready&&!busy())applyUpdate()}
-let reg=null,last=0;async function check(){if(Date.now()-last<20e3)return;last=Date.now();
+export function forceCheckUpdate(){last=0;return check()}
+let reg=null,last=0;async function check(){if(ready&&Date.now()-last<20e3)return;if(!ready&&Date.now()-last<5e3)return;last=Date.now();
  try{await reg?.update()}catch(e){}
  try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j.build&&BUILD!=='dev'&&j.build!==BUILD)set(true)}}catch(e){}}
 export function startUpdates(){if(typeof window==='undefined'||window.__cwUpd)return;window.__cwUpd=1;
@@ -23,8 +24,8 @@ export function startUpdates(){if(typeof window==='undefined'||window.__cwUpd)re
   navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='CW_PING')e.source?.postMessage({type:'CW_PONG'})});
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)set(true)});
   navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(r=>{reg=r;r.addEventListener('updatefound',()=>{const w=r.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)set(true)})})}).catch(()=>{})}
- setTimeout(check,4000);setInterval(check,3*60e3);addEventListener('focus',check);
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();else maybeApply()});
+ check();setTimeout(check,4000);setInterval(check,3*60e3);addEventListener('focus',check);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
  // idle: 90 s without input
  let idleT;const poke=()=>{clearTimeout(idleT);idleT=setTimeout(maybeApply,90e3)};['pointerdown','keydown','scroll','touchstart'].forEach(k=>addEventListener(k,poke,{passive:true,capture:true}));poke()}
 export const justUpdated=()=>{try{const v=sessionStorage.getItem('cw-updated');sessionStorage.removeItem('cw-updated');return v==='1'}catch(e){return false}};
