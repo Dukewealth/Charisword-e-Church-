@@ -98,7 +98,7 @@ function MovieHero({v,open,active,onNext,many}){const [on,setOn]=useState(false)
  // Like the dashboard banner: once the clip plays, title/meta fade fully away after ~4.5s; hover/tap/clip change brings them back.
  const arm=()=>{clearTimeout(ht.current);ht.current=setTimeout(()=>setHid(true),4500)};
  const wake=()=>{setHid(false);if(on)arm()};
- useEffect(()=>{if(on&&active&&!done)arm();else{clearTimeout(ht.current);setHid(false)}return()=>clearTimeout(ht.current)},[on,active,done,v.id]); // eslint-disable-line react-hooks/exhaustive-deps -- arm only touches refs/state setters
+ useEffect(()=>{if(on&&active&&!done)arm();else{clearTimeout(ht.current);setHid(false)}return()=>clearTimeout(ht.current)},[on,active,done,v.id]);  
  const show=active&&!done;const fade=hid&&on&&show&&!info;
  return <div onMouseMove={wake} onMouseEnter={wake} onTouchStart={wake} onFocus={wake} data-faded={fade?'1':'0'} className="movie-hero mt-3 relative w-full h-[clamp(420px,68svh,660px)] md:h-[clamp(420px,calc(88vh-64px),880px)] rounded-2xl overflow-hidden bg-black">
   <img src={v.thumb} alt="" style={{objectPosition:'50% 32%'}} className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${on&&show?'opacity-0':'opacity-100'}`}/>
