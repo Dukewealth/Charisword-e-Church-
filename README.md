@@ -65,7 +65,7 @@ npx vercel --prod --token "$VERCEL_TOKEN"
 - `src/flags.js`: `FLAGS.myList` and `FLAGS.comingSoon` (both false). Set either to true to restore it. Hidden routes redirect to Home.
 
 ## v25 — Podcast Audio | Music
-- Podcast page toggle (persisted in localStorage `cw-pod-tab`): Audio = @cwaudiohub, Music = @cwmusiclibrary. Search covers both.
+- Grow page toggle (persisted in localStorage `cw-pod-tab`): Audio = @cwaudiohub, Music = @cwmusiclibrary. Search covers both.
 - Music: album-art cards, performer, queue with next/prev, shuffle, repeat (off/all/one), shared mini/full player, Media Session track controls.
 - KV namespaces `pod:*` (audio) and `mus:*` (music); R2 prefixes `podcasts/`+`flyers/` and `music/`+`music-art/`.
 - `scripts/podsync`: syncs all channels with per-channel resume; limit with `SYNC_CHANNELS=cwaudiohub,cwmusiclibrary` (workflow input `channels`).
@@ -73,4 +73,9 @@ npx vercel --prod --token "$VERCEL_TOKEN"
 ## v26 — Movies cinema banner, Netflix overlay player, mobile nav
 - **Movies hero** (`src/App.jsx`): cinema-height banner (`clamp` to ~68–88vh) with row carousels tucked under via negative margin. Displays the **main film title only** via `mainTitle()` (strips `|| studio` pipes, “Full Movie”, “(Official …)”, `[HD]`, etc.). White **Play** / **Info** buttons; Info opens a panel (description, channel, duration, JustWatch link). While the muted mid-clip preview runs, the title fades out after ~4.5s (hover/tap/Info brings it back). Poster thumb holds until playback starts (`object-position: 50% 32%` on mobile). Preview uses `Cover` with `anchorY={.36}`.
 - **Overlay / fullscreen player** (`src/Landing.jsx` `Chrome`, `src/index.css`): slim **2px Charisword orange frame** around overlay playback (replaces the old thick padded rounded inset). Netflix-style chrome on `mode='overlay'`: top gradient bar (back, YouTube title, LIVE pill), bottom bar with **3px orange scrub**, play/pause, ±10s skip, mute, elapsed/total, fullscreen. Controls auto-hide after 2.5s idle (cursor hidden on desktop). Keyboard: `K` play/pause, ←/→ ±10s, `M` mute; double-click toggles fullscreen. Complements v22 `enterPlayback()` / `cw-immersive` (gesture fullscreen + iOS fallback unchanged).
-- **Mobile bottom nav** (`Tabs` in `src/App.jsx`): tab order is **Live → Services → Brethren → Movies → Podcast** (Brethren promoted ahead of Movies). **My List** stays out of the tab bar when more than five items would show (sidebar unchanged).
+- **Mobile bottom nav** (`Tabs` in `src/App.jsx`): tab order is **Live → Services → Brethren → Movies → Grow** (Brethren promoted ahead of Movies). **My List** stays out of the tab bar when more than five items would show (sidebar unchanged).
+
+## v27 — Grow (was Podcast) + Library
+- The former **Podcast** page is **Grow** in the sidebar, mobile tabs, home row and promo. Icon is a modern sprout (`ic.grow`) instead of the microphone.
+- Third page toggle **Library**: searchable catalog of Audio + Music with All / Messages / Music filters and Continue listening. Tab choice still stored in `cw-pod-tab`.
+- Old `cw-nav` detail `Podcast` still opens Grow.
