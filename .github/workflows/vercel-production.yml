@@ -1,6 +1,8 @@
-# Deploy production when main changes. Add GitHub repo secrets:
-#   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
-# (Vercel → Project → Settings → General → Project ID; Account/Team → Settings → General → Team ID)
+# Production deploy on every push to main.
+#
+# GitHub → Settings → Secrets → Actions — set ONE of:
+#   VERCEL_DEPLOY_HOOK  (Vercel → Project → Settings → Git → Deploy Hooks → Production)
+#   VERCEL_TOKEN + VERCEL_ORG_ID + VERCEL_PROJECT_ID
 name: Vercel production deploy
 on:
   push:
@@ -12,29 +14,31 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    if: ${{ secrets.VERCEL_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: npm
-      - run: npm ci
-      - name: Pull Vercel settings
-        run: npx vercel@latest pull --yes --environment=production --token "$VERCEL_TOKEN"
+      - name: Deploy to Vercel production
         env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      - name: Build
-        run: npx vercel@latest build --prod --token "$VERCEL_TOKEN"
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      - name: Deploy prebuilt
-        run: npx vercel@latest deploy --prebuilt --prod --token "$VERCEL_TOKEN"
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -e
+          if [ -n "$HOOK" ]; then
+            echo "Triggering Vercel deploy hook…"
+            curl -fsS -X POST "$HOOK"
+            echo "Deploy hook accepted."
+            exit 0
+          fi
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::warning::Skipped — add VERCEL_DEPLOY_HOOK or VERCEL_TOKEN + VERCEL_ORG_ID + VERCEL_PROJECT_ID in GitHub repo secrets."
+            exit 0
+          fi
+          npm ci
+          npx vercel@latest pull --yes --environment=production --token "$VERCEL_TOKEN"
+          npx vercel@latest build --prod --token "$VERCEL_TOKEN"
+          npx vercel@latest deploy --prebuilt --prod --token "$VERCEL_TOKEN"

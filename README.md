@@ -20,7 +20,7 @@ Test params: `?intro=1` forces the intro video, `?forceLive=<videoId>&title=...`
 ## Deploy
 **Production** (`charisword-echurch.vercel.app`) does not update from Git alone until Vercel is linked or CI deploy runs.
 
-1. **GitHub Actions (recommended):** add repo secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` — then every push to `main` runs `.github/workflows/vercel-production.yml`.
+1. **GitHub Actions (recommended):** add secret **`VERCEL_DEPLOY_HOOK`** (Vercel → Project → **Settings → Git → Deploy Hooks** → create hook for **Production**), *or* `VERCEL_TOKEN` + `VERCEL_ORG_ID` + `VERCEL_PROJECT_ID`. Every push to `main` runs `.github/workflows/vercel-production.yml`.
 2. **CLI:**
 ```bash
 npx vercel --prod --token "$VERCEL_TOKEN"
