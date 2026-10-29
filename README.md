@@ -115,3 +115,12 @@ After a new deploy, installed PWAs may need **New update available · Refresh** 
 - **Emoji:** full picker (`emoji-picker-element`, lazy-loaded; data self-hosted at `/emoji/data.json`, no CDN) with categories, search, recents and skin tones — in the composer (bottom panel on mobile), for reactions ("+" in the message menu, any single emoji, server-validated, ≤ 24 kinds per message) and in status replies. Church sticker set in `/stickers` (sent as `[s:id]`).
 - **Launch:** only the logo intro shows — black manifest background/theme, black iOS startup images, inline `#boot` matching the intro's first frame. (Android still shows its OS icon splash briefly, now on black.)
 - Nav (mobile): Live · Services · Grow · Brethren · Movies.
+
+## v30 — Brethren redesigned in the iOS / WhatsApp-for-iOS style
+- **Look:** SF Pro font stack, large titles that collapse into a blurred nav bar, inset grouped lists with hairlines, iOS search field and filter chips (All · Unread · Pinned · Direct), WhatsApp iOS tab bar (Updates · Calls · Channels · Chats · Settings). The site's global mobile nav is hidden inside Brethren; Settings links back to Home, Live service, Services, Grow, Movies and app Settings.
+- **Light / dark:** Appearance = Automatic (follows the phone via `prefers-color-scheme`), Dark or Light (`src/brtheme.js`, `cw-br-appear`). Old themes are now **wallpapers** (WhatsApp default doodle, Midnight, Sunset, Ocean, Classic, Solid — `cw-br-wall`; old `cw-br-theme` values are migrated).
+- **Chat:** green outgoing / grey-white incoming bubbles with a tail only on the last bubble of a run, tight grouping, time and blue ticks inside the bubble, sticky date pills. DMs show the name/avatar only in the header; channels show the sender name only on the first message of a run, no avatars inside the list.
+- **Composer:** `+` (iOS action sheet: Camera, Photo Library, Sticker, Emoji), rounded field with sticker button, camera and mic; send arrow replaces them while typing.
+- **Menus:** long-press = blurred iOS context menu (chat preview + Pin/Mute/Archive/…; for messages a reaction bar with 6 reactions + more). Swipe actions in iOS colours (Pin orange, Mute grey, Archive blue), spring animations, reduced-motion respected.
+- **Calls:** iOS-style call screens (blurred backdrop, 64 px round buttons with captions, red/green).
+- **Fix:** the Calls log now shows the other person's name (server returns `peer:{uid,name,av}`, old entries are normalised on read), and calling back from the log works.

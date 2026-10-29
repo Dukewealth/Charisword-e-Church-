@@ -61,5 +61,5 @@ export function makeCall({err,limit,getUser,blocked,dmCall}){
   const st=c.st==='live'?'ended':c.to===me.uid&&b.why==='decline'?'declined':'missed';return {call:view(await finish(c,st),me)}}
  async function ring(me){if(await limit('rlcr:'+me.uid,60,60))return {ring:null};const id=await one('GET','ring:'+me.uid);if(!id)return {ring:null};const c=J(await one('GET','call:'+id));
   if(!c||c.to!==me.uid||c.st!=='ring'||Date.now()-c.ts>RING_S*1000)return {ring:null};return {ring:view(c,me)}}
- async function log(me){const l=await one('LRANGE','clog:'+me.uid,0,49);return {calls:l.map(J).filter(Boolean)}}
+ async function log(me){const l=await one('LRANGE','clog:'+me.uid,0,49);return {calls:l.map(J).filter(Boolean).map(({name,av,...c})=>({...c,peer:typeof c.peer==='string'?{uid:c.peer,name:String(name||'Member'),av:av||null}:c.peer}))}}
  return {start,poll,answer,cand,end,ring,log}}

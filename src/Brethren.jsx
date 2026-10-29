@@ -5,13 +5,13 @@ import {useEffect,useRef,useState,useCallback,useMemo} from 'react';import {useP
 import Dm,{useDmList,Report} from './Dm.jsx';import {Avatar,usePhoto,Ic,cam,PhotoEdit} from './Photo.jsx';import {checkName,NAME_MAX} from './name.js';
 import {Dots,Rich,Photo,Lightbox,Quote,Reacts,MsgMenu,Composer,TypingLine,JumpBtn,SearchPanel,useOutbox,useGestures,SwipeHint,withSeps,DaySep,UnreadSep,Svg,IC,EMO,hm,idTs,readMap,markRead,useReadMap,useMobile,copyText,flashMsg,ytId,YtCard,lastSeen,toggleLocal,Ticks} from './chatkit.jsx';
 import {StatusRow,StatusViewer,StatusComposer,useStatuses} from './Status.jsx';import {VoiceNote} from './voice.jsx';import {startCall} from './Call.jsx';
-import {DEF_CH,DEF_RO,chName,ChIcon,getPins,savePins,shortWhen,CallList} from './brkit.jsx';import MobileHome from './BrethrenMobile.jsx';import {useBrTheme} from './brtheme.js';import {ThemeSheet} from './brkit.jsx';
+import {DEF_CH,DEF_RO,chName,ChIcon,getPins,savePins,shortWhen,CallList} from './brkit.jsx';import MobileHome from './BrethrenMobile.jsx';import {IosBack} from './brkit.jsx';import {useBrLook} from './brtheme.js';import {ThemeSheet} from './brkit.jsx';
 const nameCls=uid=>{let h=0;for(const ch of String(uid||''))h=(h*31+ch.charCodeAt(0))>>>0;return 'wa-name-'+(h%8)};
 const Av=({m,s=36})=>m.bot||m.admin?<img src="/logo.jpg" alt="" className="rounded-full object-cover ring-1 ring-brand/60 shrink-0" style={{width:s,height:s}}/>:<Avatar src={m.av} name={m.name} s={s}/>;
 const Lock=()=><svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-white/40" fill="none" stroke="currentColor" strokeWidth="1.7" aria-label="read-only"><path d="M6 11h12v9H6zM9 11V8a3 3 0 016 0v3"/></svg>;
 const when=ts=>{const d=new Date(ts),n=new Date();return d.toDateString()===n.toDateString()?`Today at ${hm(ts)}`:`${d.toLocaleDateString([],{month:'short',day:'numeric'})} ${hm(ts)}`};
 
-export default function Brethren(){const me=useProfile();const theme=useBrTheme();const [themeOpen,setThemeOpen]=useState(false);const mobile=useMobile();const pres=usePresence();const reads=useReadMap();
+export default function Brethren(){const me=useProfile();const look=useBrLook();const [themeOpen,setThemeOpen]=useState(false);const mobile=useMobile();const pres=usePresence();const reads=useReadMap();
  const [conv,setConv]=useState({t:'ch',id:'welcome'});const [open,setOpen]=useState(false);const [rep,setRep]=useState(null);const [note,setNote]=useState(null);const [picker,setPicker]=useState(false);const [mem,setMem]=useState(false);
  const [info,setInfo]=useState(null);const [joinName,setJoinName]=useState(me.name||'');const [joinErr,setJoinErr]=useState(null);const [joining,setJoining]=useState(false);
  const [sv,setSv]=useState(null);const [compose,setCompose]=useState(false);const [chs,setChs]=useState(DEF_CH);const [ro,setRo]=useState(DEF_RO);const [calls,setCalls]=useState(false);const [leaving,setLeaving]=useState(false);
@@ -30,7 +30,7 @@ export default function Brethren(){const me=useProfile();const theme=useBrTheme(
  const join=async()=>{if(joining)return;const c=checkName(joinName);if(!c.ok)return setJoinErr(c.error);setJoinErr(null);setJoining(true);
   try{const r=await api('join',{body:{name:c.name}});setProfile({name:c.name,joined:true,st:r.st||'pending'});setConv({t:'ch',id:'welcome'});beat()}catch(e){setJoinErr(e.message)}finally{setJoining(false)}};
  const unreadCh=k=>{const v=pres.chv?.[k];if(!v)return false;return idTs(v)>(reads['ch:'+k]||0)&&!(conv.t==='ch'&&conv.id===k&&(!mobile||open))};
- if(!joined)return <div data-br={theme} className="brethren br-theme flex-1 min-h-0 overflow-y-auto noscroll grid place-items-center py-6"><form onSubmit={e=>{e.preventDefault();join()}} noValidate className="join-card w-full max-w-sm rounded-2xl bg-white/[.04] ring-1 ring-white/10 p-6 text-center fade">
+ if(!joined)return <div data-scheme={look.scheme} data-wall={look.wall} className="brethren ios flex-1 min-h-0 overflow-y-auto noscroll grid place-items-center py-6"><form onSubmit={e=>{e.preventDefault();join()}} noValidate className="join-card w-full max-w-sm rounded-2xl bg-white/[.04] ring-1 ring-white/10 p-6 text-center fade">
   <h2 className="text-[18px] font-bold">Join the Brethren<span className="text-brand">.</span></h2><p className="mt-1 text-[12px] text-white/55">Fellowship, prayer and testimonies with the Charisword family. Choose how you'll appear to others.</p>
   <div className="mt-5 flex justify-center"><PhotoEdit say={t=>flash(t,/fail|over|could|please|too|must|not/i.test(t))} s={72}/></div><div className="mt-1 text-[10px] text-white/40">Photo optional — tap to add</div>
   <label htmlFor="join-name" className="block text-left text-[10px] uppercase tracking-wider text-white/40 mt-5 mb-1.5">Display name</label>
@@ -43,16 +43,16 @@ export default function Brethren(){const me=useProfile();const theme=useBrTheme(
   status={ok&&<StatusRow groups={st.groups} me={me} onOpen={(i)=>setSv({i})} onAdd={()=>setCompose(true)}/>}/>;
  const view=conv.t==='dm'?<Dm key={conv.peer.uid} peer={conv.peer} me={me} mobile={mobile} onBack={back} onSeen={()=>{dms.refresh();beat()}} onReport={setRep}/>
   :<Channel key={conv.id} ch={conv.id} info={chs.find(c=>c[0]===conv.id)} ro={ro.includes(conv.id)} me={me} ok={ok} pending={pending} mobile={mobile} onBack={back} openDm={openDm} onMembers={()=>setMem(v=>!v)} mem={mem} setRep={setRep} flash={flash}/>;
- const mhome=mobile&&<MobileHome ok={ok} pending={pending} dms={dms.list} dmsLoaded={dms.loaded} chs={chs} ro={ro} unreadCh={unreadCh} show={show} openDm={openDm} onNew={()=>setPicker(true)} onNewCall={()=>setPicker('call')} onAddStatus={()=>setCompose(true)} onTheme={()=>setThemeOpen(true)} flash={flash}
+ const mhome=mobile&&<MobileHome me={me} look={look} ok={ok} pending={pending} dms={dms.list} dmsLoaded={dms.loaded} chs={chs} ro={ro} unreadCh={unreadCh} show={show} openDm={openDm} onNew={()=>setPicker(true)} onNewCall={()=>setPicker('call')} onAddStatus={()=>setCompose(true)} onTheme={()=>setThemeOpen(true)} flash={flash}
   status={ok&&<StatusRow groups={st.groups} me={me} onOpen={(i)=>setSv({i})} onAdd={()=>setCompose(true)}/>}/>;
- return <div data-br={theme} className={mobile?'brethren br-theme bm-root':'brethren br-theme relative flex-1 min-h-0 mt-1 flex rounded-2xl overflow-hidden bg-black/20 ring-1 ring-white/[.06]'}>
+ return <div data-scheme={look.scheme} data-wall={look.wall} className={mobile?'brethren ios ios-root':'brethren ios ios-desk relative flex-1 min-h-0 mt-1 flex rounded-2xl overflow-hidden bg-black/20 ring-1 ring-white/[.06]'}>
   {mobile?mhome:<div className="br-side w-[300px] lg:w-[340px] shrink-0 bg-[#111214] border-r border-white/[.06]">{side}</div>}
-  {mobile?open&&<div className={`m-conv fixed inset-0 z-[62] bg-[#141518] flex flex-col ${leaving?'conv-out':'conv-in'}`} style={{height:'100dvh'}}>{view}</div>:view}
+  {mobile?open&&<div className={`m-conv fixed inset-0 z-[62] flex flex-col ${leaving?'conv-out':'conv-in'}`} style={{height:'100dvh'}}>{view}</div>:view}
   {!mobile&&conv.t==='ch'&&<Members me={me} ok={ok} pres={pres} mem={mem} setMem={setMem} openDm={openDm}/>}
   {pending&&<PendBanner me={me}/>}
   {note&&<div role="status" className={`cw-note fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-8 z-[90] max-w-[90vw] text-[11.5px] rounded-full px-4 py-2 shadow-xl fade ${note.bad?'bg-[#3a1d12] ring-1 ring-brand/50 text-white':'bg-[#2a2b30] ring-1 ring-white/10'}`}>{note.m}</div>}
   {rep&&<Report r={rep} close={()=>setRep(null)} done={t=>flash(t)}/>}
-  {themeOpen&&<ThemeSheet cur={theme} onClose={()=>setThemeOpen(false)}/>}{calls&&<CallsSheet onClose={()=>setCalls(false)} openDm={m=>{setCalls(false);openDm(m)}}/>}
+  {themeOpen&&<ThemeSheet look={look} onClose={()=>setThemeOpen(false)}/>}{calls&&<CallsSheet onClose={()=>setCalls(false)} openDm={m=>{setCalls(false);openDm(m)}}/>}
   {picker&&<NewChat me={me} pres={pres} call={picker==='call'} onPick={m=>{if(picker==='call'){setPicker(false);if(ok&&m&&m.uid!==me.uid)startCall({uid:m.uid,name:m.name,av:m.av||null},false)}else openDm(m)}} onClose={()=>setPicker(false)}/>}
   {compose&&<StatusComposer onClose={()=>setCompose(false)} onDone={()=>{setCompose(false);st.refresh();flash('Status posted — visible for 24 hours')}} say={t=>flash(t,1)}/>}
   {sv&&<StatusViewer groups={st.groups} start={sv.i} me={me} onClose={()=>{setSv(null);st.refresh()}} onDeleted={()=>st.refresh()} say={flash} onReplied={()=>dms.refresh()}/>}
@@ -132,7 +132,7 @@ function Channel({ch,info,ro,me,ok,pending,mobile,onBack,openDm,onMembers,mem,se
  const canPost=ok&&!ro&&st.phase==='ok';
  return <section className="channel flex-1 min-w-0 flex flex-col relative min-h-0">
   <header className="wa-head h-14 shrink-0 flex items-center gap-2.5 px-2 md:px-4 border-b border-white/[.06]" style={mobile?{paddingTop:'env(safe-area-inset-top)',height:'calc(60px + env(safe-area-inset-top))'}:undefined}>
-   {mobile&&<button onClick={onBack} aria-label="Back" className="conv-back w-10 h-10 grid place-items-center rounded-full hover:bg-white/10 -ml-1"><Svg d={IC.back} c="w-6 h-6" w={2}/></button>}
+   {mobile&&<IosBack onClick={onBack}/>}
    <ChIcon id={ch} s={mobile?38:36}/><div className="min-w-0 leading-tight"><div className="ch-title font-semibold text-[14px] truncate">{title}</div><div className="ch-sub text-[11px] text-white/45 truncate">{typing.length?<span className="text-brand inline-flex items-center gap-1">{typing[0]} is typing<Dots/></span>:st.phase!=='ok'?'Connecting…':`${desc}${desc?' · ':''}${pres.online.length} online`}</div></div>
    <span className="ml-auto flex items-center gap-1">
     <button onClick={()=>setSearch(true)} aria-label="Search messages" title="Search" className="ch-search w-9 h-9 grid place-items-center rounded-full text-white/65 hover:text-white hover:bg-white/10"><Svg d={IC.search} c="w-[18px] h-[18px]"/></button>
@@ -144,8 +144,8 @@ function Channel({ch,info,ro,me,ok,pending,mobile,onBack,openDm,onMembers,mem,se
    {!loaded&&st.phase==='ok'&&<div className="ch-loading flex justify-center mt-10"><span className="w-6 h-6 rounded-full border-2 border-white/20 border-t-brand animate-spin"/></div>}
    {loaded&&!all.length&&!box.out.length&&<div className="text-center text-[12px] text-white/40 mt-10">No messages in {title} yet — say hello! 👋</div>}
    {(oldMore??more)&&<div className="text-center my-2"><button onClick={loadOlder} className="load-older text-[11px] px-3 h-7 rounded-full bg-white/[.06] hover:bg-white/[.1] text-white/70">Load earlier messages</button></div>}
-   {rows.map((m,k)=>{if(m.sep==='day')return <DaySep key={m.key} ts={m.ts}/>;if(m.sep==='unread')return <UnreadSep key="u" n={m.n}/>;const prev=rows[k-1];const grp=prev&&!prev.sep&&prev.uid===m.uid&&!m.reply&&m.ts-prev.ts<5*60e3;
-    return <Row key={m.id} m={m} grp={grp} mine={m.uid===me.uid} me={me} ok={ok&&!ro} hl={hl} onAuthor={()=>openDm(m)} onReply={()=>{setEditing(null);setReply(m)}} onMenu={()=>setMenu(m)} onReact={e=>react(m,e)} onQuote={id=>jump(id)} onPhoto={setLb} onRetry={()=>box.retry(box.out.find(o=>'o'+o.cid===m.id))} onDrop={()=>box.drop(m.cid)}/>})}
+   {rows.map((m,k)=>{if(m.sep==='day')return <DaySep key={m.key} ts={m.ts}/>;if(m.sep==='unread')return <UnreadSep key="u" n={m.n}/>;const prev=rows[k-1],nx=rows[k+1];const grp=prev&&!prev.sep&&prev.uid===m.uid&&m.ts-prev.ts<5*60e3;const last=!nx||nx.sep||nx.uid!==m.uid||nx.ts-m.ts>=5*60e3;
+    return <Row key={m.id} m={m} grp={grp} last={last} mine={m.uid===me.uid} me={me} ok={ok&&!ro} hl={hl} onAuthor={()=>openDm(m)} onReply={()=>{setEditing(null);setReply(m)}} onMenu={()=>setMenu(m)} onReact={e=>react(m,e)} onQuote={id=>jump(id)} onPhoto={setLb} onRetry={()=>box.retry(box.out.find(o=>'o'+o.cid===m.id))} onDrop={()=>box.drop(m.cid)}/>})}
   </div>
   <JumpBtn show={!stuck} n={newN} onClick={toBottom}/>
   {canPost&&<TypingLine names={typing}/>}
@@ -159,17 +159,16 @@ function Channel({ch,info,ro,me,ok,pending,mobile,onBack,openDm,onMembers,mem,se
  </section>}
 
 // v29: channel messages as WhatsApp group bubbles (coloured sender names, avatar on the first of a run).
-function Row({m,grp,mine,me,ok,hl,onAuthor,onReply,onMenu,onReact,onQuote,onPhoto,onRetry,onDrop}){const can=ok&&!m.hidden&&!m.gone&&!m.pending;const g=useGestures({onReply:can?onReply:null,onMenu:can||(!m.pending&&!m.hidden)?onMenu:null});const yt=!m.hidden&&!m.gone&&ytId(m.text);const imgOnly=(m.img||m.lpImg)&&!m.text&&!m.reply;
- return <div className={`msg msg-in group relative flex gap-1.5 px-1 ${mine?'justify-end':'justify-start'} ${m.pending==='sending'?'pending':''} ${grp?'mt-0.5':'mt-2.5'}`} data-id={m.id} {...g.h}>
+function Row({m,grp,last,mine,me,ok,hl,onAuthor,onReply,onMenu,onReact,onQuote,onPhoto,onRetry,onDrop}){const can=ok&&!m.hidden&&!m.gone&&!m.pending;const g=useGestures({onReply:can?onReply:null,onMenu:can||(!m.pending&&!m.hidden)?onMenu:null});const yt=!m.hidden&&!m.gone&&ytId(m.text);const imgOnly=(m.img||m.lpImg)&&!m.text&&!m.reply;
+ return <div className={`msg msg-in group relative flex gap-1.5 px-1 ${mine?'justify-end':'justify-start'} ${m.pending==='sending'?'pending':''} ${grp?'mt-[2px]':'mt-2'}`} data-id={m.id} {...g.h}>
   <SwipeHint dx={g.dx}/>
-  {!mine&&<div className="w-8 shrink-0" style={{transform:g.dx?`translateX(${g.dx}px)`:undefined}}>{!grp&&<button type="button" onClick={onAuthor} aria-label={`Message ${m.name}`} className="author block rounded-full"><Av m={m} s={32}/></button>}</div>}
   <div className={`relative min-w-0 max-w-[84%] md:max-w-[70%] flex flex-col ${mine?'items-end':'items-start'}`} style={{transform:g.dx?`translateX(${g.dx}px)`:undefined,transition:g.dx?'none':'transform .2s'}}>
-   <div className={`bubble wa-b ${!m.gone&&!m.hidden&&stickerOf(m.text)?'stk-b':''} ${mine?'wa-out':'wa-in'} ${grp?'':mine?'tail-out':'tail-in'} ${imgOnly?'p-1':m.au?'px-1.5 pt-1 pb-1':'px-2.5 py-1.5'} text-[13.5px] leading-[1.45] ${m.pending==='sending'?'opacity-80':''}`}>
-    {!grp&&!mine&&<div className={`flex items-baseline gap-1.5 ${imgOnly?'px-1.5 pt-0.5 pb-1':'-mt-0.5 mb-0.5'}`}><button type="button" onClick={onAuthor} className={`author-name text-[12.5px] font-semibold hover:underline ${m.bot||m.admin?'text-brand':nameCls(m.uid)}`}>{m.name}</button>{(m.bot||m.admin)&&<span className="text-[8.5px] font-bold px-1.5 py-[1px] rounded grad text-black">{m.admin?'ADMIN':'BOT'}</span>}</div>}
+   <div className={`bubble wa-b ${!m.gone&&!m.hidden&&stickerOf(m.text)?'stk-b':''} ${mine?'wa-out':'wa-in'} ${last?(mine?'tail-out':'tail-in'):''} ${imgOnly?'p-1':m.au?'px-1.5 pt-1 pb-1':'px-2.5 py-1.5'} text-[16px] leading-[1.32] ${m.pending==='sending'?'opacity-80':''}`}>
+    {!grp&&!mine&&<div className={`flex items-baseline gap-1.5 ${imgOnly?'px-1.5 pt-0.5 pb-1':'-mt-0.5 mb-0.5'}`}><button type="button" onClick={onAuthor} className={`author-name text-[13.5px] font-semibold hover:underline ${m.bot||m.admin?'text-brand':nameCls(m.uid)}`}>{m.name}</button>{(m.bot||m.admin)&&<span className="text-[8.5px] font-bold px-1.5 py-[1px] rounded grad text-black">{m.admin?'ADMIN':'BOT'}</span>}</div>}
     {m.reply&&<Quote q={m.reply} mine={mine} onClick={onQuote}/>}
     {m.gone?<span className="gone-msg text-[12.5px] italic text-white/45 inline-flex items-center gap-1.5"><Svg d={IC.block} c="w-3.5 h-3.5"/>{mine?'You deleted this message':'This message was deleted'}</span>
     :m.hidden?<span className="hidden-msg text-[12px] italic text-white/40">Message hidden by Charisword Bot{m.why?` — ${m.why}`:''}</span>
-    :<>{(m.img||m.lpImg)&&<Photo img={m.img} src={m.lpImg} onOpen={onPhoto} max={260}/>}{(m.au||m.lpAu)&&<VoiceNote au={m.au} src={m.lpAu} mine={mine} av={<Av m={m} s={40}/>}/>}{m.text&&<span className={`whitespace-pre-wrap break-words ${m.mod?'text-white/70':''}`}><Rich t={m.text} hl={hl}/></span>}{yt&&<YtCard v={yt}/>}</>}
+    :<>{(m.img||m.lpImg)&&<Photo img={m.img} src={m.lpImg} onOpen={onPhoto} max={260}/>}{(m.au||m.lpAu)&&<VoiceNote au={m.au} src={m.lpAu} mine={mine} av={null}/>}{m.text&&<span className={`whitespace-pre-wrap break-words ${m.mod?'text-white/70':''}`}><Rich t={m.text} hl={hl}/></span>}{yt&&<YtCard v={yt}/>}</>}
     <span className={`meta float-right ml-2.5 mt-2 -mb-1 inline-flex items-center gap-1 text-[10px] ${imgOnly?'absolute right-2.5 bottom-2 px-1.5 rounded-full bg-black/50 !text-white':''} ${m.au?'!mt-0 relative -top-1':''}`}>{m.ed&&!m.gone&&<span className="edited">edited ·</span>}<span title={when(m.ts)}>{hm(m.ts)}</span>{mine&&m.pending&&<Ticks s={m.pending}/>}</span></div>
    {m.pending==='failed'&&<div className="send-failed text-[10.5px] text-red-400 flex items-center gap-2 mt-0.5">Not sent{m.err?` — ${m.err}`:''}<button type="button" onClick={onRetry} className="retry underline text-white/80">Retry</button><button type="button" onClick={onDrop} className="underline text-white/50">Discard</button></div>}
    {!m.hidden&&!m.gone&&<Reacts r={m.r} me={me.uid} mine={mine} onToggle={ok?onReact:null}/>}
