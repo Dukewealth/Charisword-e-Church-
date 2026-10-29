@@ -1,7 +1,7 @@
 // v29: full emoji picker (emoji-picker-element: categories, search, recents, skin tones) + the church sticker set.
 // Lazy-loaded; emoji data is self-hosted at /emoji/data.json (no CDN) and cached by the picker in IndexedDB.
 import {useEffect,useRef,useState} from 'react';import {Picker} from 'emoji-picker-element';import {STICKERS} from './emoji.js';
-export default function EmojiPane({onPick,onSticker,cols=8,start='emoji'}){const host=useRef();const pick=useRef(onPick);pick.current=onPick;const [tab,setTab]=useState(onSticker?start:'emoji');
+export default function EmojiPane({onPick,onSticker,cols=8}){const host=useRef();const pick=useRef(onPick);pick.current=onPick;const [tab,setTab]=useState('emoji');
  useEffect(()=>{if(tab!=='emoji'||!host.current)return;const p=new Picker({dataSource:'/emoji/data.json',locale:'en'});p.classList.add('dark','cw-emoji');p.style.setProperty('--num-columns',cols);
   const f=e=>{const u=e.detail?.unicode;if(u){try{navigator.vibrate?.(6)}catch(x){}pick.current(u)}};p.addEventListener('emoji-click',f);host.current.appendChild(p);
   return()=>{p.removeEventListener('emoji-click',f);p.remove()}},[tab,cols]);
