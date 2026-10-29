@@ -1,4 +1,4 @@
-import {FLAGS} from './flags.js';import {useMyList,toggleList} from './mylist.js';import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';import {startSound,forget,useBlocked,loud,isUnlocked} from './sound.js';
+import {FLAGS} from './flags.js';import {useMyList,toggleList} from './mylist.js';import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';import {mainTitle} from './titles.js';import {startSound,forget,useBlocked,loud,isUnlocked} from './sound.js';
 let apiP=null;
 export function loadAPI(){if(window.YT?.Player)return Promise.resolve();if(apiP)return apiP;
  apiP=new Promise((res,rej)=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{try{prev&&prev()}catch(e){}res()};
@@ -83,7 +83,7 @@ function Chrome({pl,playing,live,onBack}){const [show,setShow]=useState(true);co
   <div className={`fs-top pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/75 to-transparent transition-opacity duration-500 ${vis?'opacity-100':'opacity-0'}`}/>
   <div className={`absolute top-0 inset-x-0 flex items-center gap-2 px-3 pt-2 transition-opacity duration-500 ${vis?'opacity-100':'opacity-0 pointer-events-none'}`} style={{paddingTop:'calc(8px + env(safe-area-inset-top))',paddingLeft:'calc(12px + env(safe-area-inset-left))',paddingRight:'calc(12px + env(safe-area-inset-right))'}}>
    <button onClick={onBack} aria-label="close" className="fs-back w-9 h-9 grid place-items-center rounded-full text-white/90 hover:text-white hover:bg-white/10"><Ic d={BACK} c="w-6 h-6"/></button>
-   <div className="min-w-0 text-[13px] font-medium text-white/90 truncate">{title}</div>
+   <div className="min-w-0 text-[13px] font-medium text-white/90 truncate" title={title}>{mainTitle(title)}</div>
    {live&&<span className="ml-auto flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded bg-[#e50914]"><span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"/>LIVE</span>}</div>
   <div className={`fs-bar absolute inset-x-0 bottom-0 transition-opacity duration-500 ${vis?'opacity-100':'opacity-0 pointer-events-none'}`} style={{paddingBottom:'calc(6px + env(safe-area-inset-bottom))',paddingLeft:'calc(14px + env(safe-area-inset-left))',paddingRight:'calc(14px + env(safe-area-inset-right))'}}>
    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/80 to-transparent -z-10"/>

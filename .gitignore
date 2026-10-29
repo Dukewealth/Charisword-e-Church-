@@ -9,3 +9,4 @@ dev-dist/
 *.log
 __pycache__/
 *.pyc
+tmp/
