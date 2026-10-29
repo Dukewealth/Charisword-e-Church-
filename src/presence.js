@@ -4,7 +4,7 @@ let cur={online:[],offline:[],unread:0,chv:{},ready:false};const subs=new Set();
 const set=p=>{cur={...cur,...p,ready:true};subs.forEach(f=>f(cur))};
 export const usePresence=()=>{const [s,setS]=useState(cur);useEffect(()=>{subs.add(setS);return()=>subs.delete(setS)},[]);return s};
 export async function beat(){const p=getProfile();if(p.signedOut)return;
- try{if(p.joined&&p.name){const r=await api('hb',{body:{}});set({online:r.online||[],offline:r.offline||[],unread:r.unread||0,chv:r.chv||{}});
+ try{if(p.joined&&p.name){const r=await api('hb',{body:{}});set({online:r.online||[],offline:r.offline||[],unread:r.unread||0,chv:r.chv||{},chl:r.chl||{}});if(r.ring)window.dispatchEvent(new CustomEvent('cw-ring',{detail:r.ring}));
    if(r.st&&r.st!==p.st){if(r.st==='none')setProfile({joined:false,st:null});else setProfile({st:r.st})}}
   else{const r=await api('online');set({online:r.online||[],offline:[],unread:0})}}
  catch(e){if(e.data?.banned)setProfile({joined:false,st:'banned'})}}

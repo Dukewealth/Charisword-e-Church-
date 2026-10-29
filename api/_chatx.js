@@ -1,5 +1,5 @@
 // v28 chat extensions shared by channels (chatcore.js) and DMs (_dm.js): images, edit/delete, reactions, search, link previews.
-import {randomBytes} from 'node:crypto';import {run,one} from './chatstore.js';import {isWebp} from './_avatar.js';import {RKEYS,EDIT_MS,DEL_MS,IMG_MAX} from '../src/emoji.js';
+import {randomBytes} from 'node:crypto';import {run,one} from './chatstore.js';import {isWebp} from './_avatar.js';import {validReact,MAX_REACT_KINDS,plainPreview,EDIT_MS,DEL_MS,IMG_MAX} from '../src/emoji.js';
 export const J=x=>{try{return JSON.parse(x)}catch(e){return null}};
 export const IMGID=/^i[A-Za-z0-9_-]{22}$/;export const CID=/^[a-z0-9]{6,20}$/;
 const isJpeg=b=>b.length>=4&&b[0]===0xff&&b[1]===0xd8&&b[2]===0xff&&b[b.length-2]===0xff&&b[b.length-1]===0xd9;
@@ -11,13 +11,13 @@ export function readImg(b,err){if(b.img==null||b.img==='')return null;if(typeof 
  const w=dim(b.w),h=dim(b.h);return {buf,w:w||1,h:h||1}}
 export async function storeImg(x,ttl){const id='i'+randomBytes(16).toString('base64url');await one('SET','img:'+id,x.buf.toString('base64'),'EX',ttl);return {id,w:x.w,h:x.h}}
 export const dropImg=m=>m?.img?.id&&IMGID.test(m.img.id)?one('DEL','img:'+m.img.id).catch(()=>{}):null;
-export const snippet=m=>m.gone?'':m.hidden?'':String(m.text||'').slice(0,120)||(m.img?'📷 Photo':'');
+export const snippet=m=>m.gone?'':m.hidden?'':plainPreview(String(m.text||'')).slice(0,120)||(m.img?'📷 Photo':m.au?'🎤 Voice message':m.call?'📞 Call':'');
 export const replyOf=m=>({id:m.id,name:m.name,text:snippet(m),...(m.img&&!m.hidden&&!m.gone?{img:m.img.id}:{})});
 // Own-message edit (text only, within EDIT_MS) and delete-for-everyone (within DEL_MS).
 export function canEdit(m,uid,err){if(!m)throw err(404,'Message not found');if(m.uid!==uid)throw err(403,'You can only change your own messages');if(m.hidden||m.gone)throw err(400,'This message can no longer be changed');if(Date.now()-m.ts>EDIT_MS)throw err(400,'Messages can be edited for 15 minutes');if(!m.text)throw err(400,'Only text can be edited')}
-export function canDelete(m,uid,err){if(!m)throw err(404,'Message not found');if(m.uid!==uid)throw err(403,'You can only delete your own messages');if(m.gone)return false;if(Date.now()-m.ts>DEL_MS)throw err(400,'Messages can be deleted for everyone within 1 hour');return true}
-export const gone=m=>({id:m.id,uid:m.uid,name:m.name,av:m.av||null,ts:m.ts,gone:Date.now(),text:'',r:{}});
-export function toggleReact(m,uid,e,err){if(!RKEYS.has(e))throw err(400,'bad reaction');if(m.hidden||m.gone)throw err(400,'hidden');m.r=m.r||{};
+export function canDelete(m,uid,err){if(!m)throw err(404,'Message not found');if(m.uid!==uid)throw err(403,'You can only delete your own messages');if(m.gone)return false;if(m.call)throw err(400,'Call entries can’t be deleted');if(Date.now()-m.ts>DEL_MS)throw err(400,'Messages can be deleted for everyone within 1 hour');return true}
+export const gone=m=>({id:m.id,uid:m.uid,name:m.name,av:m.av||null,ts:m.ts,gone:Date.now(),text:'',r:{}}); // drops img/au/reply
+export function toggleReact(m,uid,e,err){if(!validReact(e))throw err(400,'bad reaction');if(!m.r?.[e]&&Object.keys(m.r||{}).length>=MAX_REACT_KINDS)throw err(400,'Too many different reactions on this message');if(m.hidden||m.gone)throw err(400,'hidden');m.r=m.r||{};
  // One reaction per member per message (WhatsApp-style): picking another emoji moves it.
  const had=(m.r[e]||[]).includes(uid);for(const k of Object.keys(m.r)){m.r[k]=(m.r[k]||[]).filter(x=>x!==uid);if(!m.r[k].length)delete m.r[k]}
  if(!had)m.r[e]=[...(m.r[e]||[]),uid].slice(0,500);return m}

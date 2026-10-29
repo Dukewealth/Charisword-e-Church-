@@ -1,4 +1,6 @@
-import './pwa.js';import './sound.js';import React,{lazy,Suspense} from 'react';import {createRoot} from 'react-dom/client';import App from './App.jsx';import Intro from './Intro.jsx';import './index.css';
+import './pwa.js';import './sound.js';import React,{lazy,Suspense} from 'react';import {createRoot} from 'react-dom/client';import App from './App.jsx';import Intro from './Intro.jsx';import CallLayer from './Call.jsx';import './index.css';
 const Admin=lazy(()=>import('./Admin.jsx'));const isAdmin=/^\/admin\/?$/.test(location.pathname);
 class Root extends React.Component{constructor(p){super(p);this.state={e:null}}static getDerivedStateFromError(e){return {e}}componentDidCatch(e){console.error('App crashed',e)}render(){return this.state.e?React.createElement('div',{style:{minHeight:'100vh',display:'grid',placeItems:'center',background:'#141416',color:'#fff',font:'14px system-ui',textAlign:'center'}},React.createElement('div',null,'Something went wrong.',React.createElement('br'),React.createElement('button',{onClick:()=>location.reload(),style:{marginTop:12,padding:'8px 18px',borderRadius:99,background:'#ff9f0a',border:0,fontWeight:600}},'Reload'))):this.props.children}}
-createRoot(document.getElementById('root')).render(isAdmin?<Suspense fallback={null}><Admin/></Suspense>:<Root><App/><Intro/></Root>);
+createRoot(document.getElementById('root')).render(isAdmin?<Suspense fallback={null}><Admin/></Suspense>:<Root><App/><CallLayer/><Intro/></Root>);
+// v29: one launch screen only — the static #boot backdrop in index.html is the intro's first frame; drop it once React has painted.
+requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=document.getElementById('boot');if(!b)return;b.classList.add('gone');setTimeout(()=>b.remove(),260)}));

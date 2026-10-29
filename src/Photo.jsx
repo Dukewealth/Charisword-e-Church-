@@ -2,8 +2,10 @@ import {useRef,useState} from 'react';import {useProfile} from './profile.js';im
 const cam='M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2zM12 17a4 4 0 100-8 4 4 0 000 8z';
 const Ic=({d,c='w-3.5 h-3.5'})=><svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
 // Avatar with graceful fallback to the initial if an image fails (e.g. a removed photo on an old message).
+// v29: gentle per-person colour (used by the Brethren theme; elsewhere the neutral grey stays).
+const AVC=['#5B6CF0','#1F8F84','#C0567A','#B86A12','#7C5CDB','#0E86AD','#A84E98','#4D8B3A'];const avC=n=>{let h=0;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))>>>0;return AVC[h%AVC.length]};
 export function Avatar({src,name,s=36,cls=''}){const [bad,setBad]=useState(null);const ok=src&&bad!==src;
- return ok?<img src={src} alt="" onError={()=>setBad(src)} className={`rounded-full object-cover shrink-0 ${cls}`} style={{width:s,height:s}}/>:<span aria-hidden="true" className={`initials rounded-full grid place-items-center font-semibold text-white/85 bg-[#3a3b42] shrink-0 select-none ${cls}`} style={{width:s,height:s,fontSize:Math.round(s*.38)}}>{name?initials(name):<svg viewBox="0 0 24 24" style={{width:s*.55,height:s*.55}} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM5 21a7 7 0 0114 0"/></svg>}</span>}
+ return ok?<img src={src} alt="" onError={()=>setBad(src)} className={`rounded-full object-cover shrink-0 ${cls}`} style={{width:s,height:s}}/>:<span aria-hidden="true" className={`initials rounded-full grid place-items-center font-semibold text-white/85 bg-[#3a3b42] shrink-0 select-none ${cls}`} style={{width:s,height:s,fontSize:Math.round(s*.38),'--av-c':avC(name)}}>{name?initials(name):<svg viewBox="0 0 24 24" style={{width:s*.55,height:s*.55}} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM5 21a7 7 0 0114 0"/></svg>}</span>}
 // usePhoto: hidden file input + busy state, shared by Settings and the Brethren self panel.
 export function usePhoto(say){const ref=useRef(null);const [busy,setBusy]=useState(false);
  const pick=()=>{if(!busy)ref.current?.click()};

@@ -1,4 +1,4 @@
-import {run,one,configured} from './chatstore.js';import {CHANNELS,put,newId,err,ADMIN,dayKey,pub,welcome,needApproval,promote,status} from './chatcore.js';import {dropImg} from './_chatx.js';
+import {run,one,configured} from './chatstore.js';import {CHANNELS,put,newId,err,ADMIN,dayKey,pub,welcome,needApproval,promote,status} from './chatcore.js';import {dropImg} from './_chatx.js';import {dropVoice} from './_voice.js';
 const IDS=new Set(CHANNELS.map(c=>c[0]));const UID=/^[a-z0-9]{8,32}$/;const MID=/^[\w]{6,20}$/;
 const J=x=>{try{return JSON.parse(x)}catch(e){return null}};
 export async function audit(who,action,detail){await run([['LPUSH','audit',JSON.stringify({ts:Date.now(),by:who.sub||'admin',action,detail})],['LTRIM','audit',0,499]])}
@@ -37,7 +37,7 @@ export async function adminAction(who,a,b){if(!configured())throw err(503,'Chat 
  case 'ban':await run([['SET','ban:'+uid,'1'],['HDEL','pres',uid]]);await audit(who,'ban',{uid});return {ok:true};
  case 'unban':await one('DEL','ban:'+uid);await audit(who,'unban',{uid});return {ok:true};
  case 'remove':await run([['HDEL','users',uid],['HDEL','pres',uid],['DEL','mute:'+uid]]);await audit(who,'remove',{uid});return {ok:true};
- case 'delete':{const old=J(await one('HGET','c:'+ch+':m',mid));await editMsg(ch,mid,m=>({...m,hidden:true,why:'removed by a moderator',orig:m.orig??m.text,text:'',del:true,img:null}));await dropImg(old)}await run([['LREM','pin:'+ch,0,mid]]).catch(()=>{});await audit(who,'delete',{ch,id:mid});return {ok:true};
+ case 'delete':{const old=J(await one('HGET','c:'+ch+':m',mid));await editMsg(ch,mid,m=>({...m,hidden:true,why:'removed by a moderator',orig:m.orig??m.text,text:'',del:true,img:null,au:null}));await dropImg(old);await dropVoice(old)}await run([['LREM','pin:'+ch,0,mid]]).catch(()=>{});await audit(who,'delete',{ch,id:mid});return {ok:true};
  case 'restore':await editMsg(ch,mid,m=>{const {why,del,flag,hidden,orig,...o}=m;return {...o,text:orig??m.text}});await audit(who,'restore',{ch,id:mid});return {ok:true}; // eslint-disable-line no-unused-vars
  case 'pin':{const n=await one('LLEN','pin:'+ch);if(n>=5)throw err(400,'Max 5 pins per channel');await run([['LREM','pin:'+ch,0,mid],['RPUSH','pin:'+ch,mid]]);await bump(ch);await audit(who,'pin',{ch,id:mid});return {ok:true}}
  case 'unpin':await run([['LREM','pin:'+ch,0,mid]]);await bump(ch);await audit(who,'unpin',{ch,id:mid});return {ok:true};

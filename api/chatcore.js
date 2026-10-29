@@ -1,7 +1,10 @@
-import {checkName} from '../src/name.js';import {createHash,timingSafeEqual} from 'node:crypto';import {makeDm} from './_dm.js';import {J,readImg,storeImg,dropImg,replyOf,canEdit,canDelete,gone,toggleReact,searchKey,ytPreview,CID} from './_chatx.js';import {makeStatus} from './_status.js';
+import {checkName} from '../src/name.js';import {createHash,timingSafeEqual} from 'node:crypto';import {makeDm} from './_dm.js';import {J,readImg,storeImg,dropImg,replyOf,canEdit,canDelete,gone,toggleReact,searchKey,ytPreview,CID} from './_chatx.js';import {makeStatus} from './_status.js';import {readVoice,storeVoice,dropVoice} from './_voice.js';import {makeCall,iceServers,turnMode} from './_call.js';
 import {run,one,configured,kind} from './chatstore.js';import {fetchChannel,CATS} from './channelcore.js';import {fetchLive} from './livecore.js';
-export const CHANNELS=[['welcome','Welcome new brethren'],['general','Fellowship & conversation'],['prayer-requests','Share needs, we stand with you'],['testimonies','Tell what God has done'],['bible-study','Study the Word together'],['sunday-supergathering','Sunday SuperGathering fellowship'],['announcements','Official updates (read-only)']];
-const RO=new Set(['announcements']);const IDS=new Set(CHANNELS.map(c=>c[0]));
+import {channels,READONLY,archived} from './_channels.js';
+// v29: channel list lives in _channels.js (env-overridable). Archived channels keep their KV data but are hidden + closed.
+export const CHANNELS=channels();
+const RO=READONLY;const IDS=new Set(CHANNELS.map(c=>c[0]));const ARCH=new Set(archived());
+const badCh=ch=>err(ARCH.has(ch)?404:400,ARCH.has(ch)?'This channel has been archived':'bad channel',ARCH.has(ch)?{archived:true}:undefined);
 export const BOT={uid:'bot',name:'Charisword Bot',bot:true};
 const RULES=['Honour God and one another — speak with love (Eph 4:29).','No profanity, insults or hate.','No spam, flooding or repeated messages.','No outside links except YouTube / Charisword.','Keep prayer requests respectful and confidential.','Repeated violations lead to a temporary mute.'];
 export const PINNED={welcome:'📌 Community rules:\n'+RULES.map((r,i)=>`${i+1}. ${r}`).join('\n')+'\nType /help for commands.',announcements:'📌 Official announcements from Charisword Gospel Ministry. Type /live or /schedule in #general.'};
@@ -12,19 +15,19 @@ const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f]/g,c=>c==='\n'?'\n':'
 const err=(code,msg,extra)=>{const e=new Error(msg);e.code=code;e.extra=extra;return e};
 async function put(ch,m){const k='c:'+ch;await run([['RPUSH',k+':ids',m.id],['LTRIM',k+':ids',-MAXK,-1],['HSET',k+':m',m.id,JSON.stringify(m)],['INCR',k+':v'],['INCR','gv'],['INCR',dayKey()],['EXPIRE',dayKey(),172800]]);return m}
 export const dayKey=()=>'day:'+new Date().toISOString().slice(0,10);
-export const pub=m=>{const {orig,...o}=m;return o.hidden?{...o,text:'',img:null}:o.gone?{...o,text:'',img:null,reply:null}:o}; // eslint-disable-line no-unused-vars
+export const pub=m=>{const {orig,...o}=m;return o.hidden?{...o,text:'',img:null,au:null}:o.gone?{...o,text:'',img:null,au:null,reply:null}:o}; // eslint-disable-line no-unused-vars
 export {put,id as newId,err};
 export const ADMIN={uid:'admin',name:'Charisword Admin',admin:true};
 export async function pins(ch){const ids=await one('LRANGE','pin:'+ch,0,-1);if(!ids.length)return [];const raw=await one('HMGET','c:'+ch+':m',...ids);return raw.filter(Boolean).map(x=>{try{return pub(JSON.parse(x))}catch(e){return null}}).filter(m=>m&&!m.hidden)}
 const botSay=(ch,text,extra={})=>put(ch,{id:id(),uid:'bot',name:BOT.name,bot:true,text,ts:Date.now(),...extra});
 // Typing indicators: short-lived hash per conversation (uid -> {n:name,t:ts}); entries older than 6 s are ignored.
 export async function typingOf(k){const all=await one('HGETALL',k);const now=Date.now();const out=[];for(let i=0;i<all.length;i+=2){const t=J(all[i+1]);if(t&&now-t.t<6000)out.push({uid:all[i],name:t.n})}return out.slice(0,5)}
-export async function state(ch,v){if(!IDS.has(ch))throw err(400,'bad channel');const k='c:'+ch;const [cv,gv]=await run([['GET',k+':v'],['GET','gv']]);const typing=await typingOf('typ:c:'+ch);
+export async function state(ch,v){if(!IDS.has(ch))throw badCh(ch);const k='c:'+ch;const [cv,gv]=await run([['GET',k+':v'],['GET','gv']]);const typing=await typingOf('typ:c:'+ch);
  if(v!=null&&String(v)===String(cv??0))return {same:true,v:+(cv||0),gv:+(gv||0),typing};
  const [ids,total]=await run([['LRANGE',k+':ids',-100,-1],['LLEN',k+':ids']]);let ms=[];if(ids.length){const raw=await one('HMGET',k+':m',...ids);ms=raw.filter(Boolean).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean)}
  ms=ms.map(pub);
  return {v:+(cv||0),gv:+(gv||0),messages:ms,mine:[],more:total>ids.length,pinned:PINNED[ch]||null,pins:await pins(ch),typing}}
-export async function older(ch,before){if(!IDS.has(ch))throw err(400,'bad channel');const k='c:'+ch;const all=await one('LRANGE',k+':ids',0,-1);const i=all.indexOf(String(before));if(i<=0)return {messages:[],more:false};
+export async function older(ch,before){if(!IDS.has(ch))throw badCh(ch);const k='c:'+ch;const all=await one('LRANGE',k+':ids',0,-1);const i=all.indexOf(String(before));if(i<=0)return {messages:[],more:false};
  const ids=all.slice(Math.max(0,i-50),i);const raw=await one('HMGET',k+':m',...ids);const ms=raw.filter(Boolean).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean).map(pub);return {messages:ms,more:i-50>0}}
 // Members: status + presence. Only approved members appear in presence lists.
 export async function getUser(uid){const r=await one('HGET','users',uid);if(!r)return null;let u={};try{u=JSON.parse(r)}catch(e){return null}if(u.st==='new')u.st='pending';return u}
@@ -42,8 +45,11 @@ export async function heartbeat(u){if(await one('GET','ban:'+u.uid))throw err(40
  if(st==='ok'){await one('HSET','pres',u.uid,JSON.stringify({name:u.name,av:u.av||null,ts:Date.now()}));if(rec.name!==u.name||(rec.av||null)!==(u.av||null))await one('HSET','users',u.uid,JSON.stringify({...rec,name:u.name,av:u.av||null}))}
  const un=st==='ok'?await one('HGETALL','dmu:'+u.uid):[];let unread=0;const dl=[];for(let i=0;i<un.length;i+=2){unread+=+un[i+1]||0;if(+un[i+1]>0)dl.push(['HSET','dmr:'+cidOf(u.uid,un[i]),u.uid+':d',String(Date.now())])}
  if(dl.length)await run(dl); // delivered receipts for every conversation with unread messages
- const last=st==='ok'?await run(CHANNELS.map(([c])=>['LRANGE','c:'+c+':ids',-1,-1])):[];const chv={};CHANNELS.forEach(([c],i)=>{const x=last[i]?.[0];if(x)chv[c]=x});
- return {st,unread,chv,...await presence()}}
+ const last=st==='ok'?await run(CHANNELS.map(([c])=>['LRANGE','c:'+c+':ids',-1,-1])):[];const chv={},chl={};const want=[];CHANNELS.forEach(([c],i)=>{const x=last[i]?.[0];if(x){chv[c]=x;want.push([c,x])}});
+ // v29: last-message preview per channel for the WhatsApp-style chat list.
+ if(want.length){const raw=await run(want.map(([c,x])=>['HGET','c:'+c+':m',x]));raw.forEach((r,i)=>{const m=J(r);if(!m)return;const p=pub(m);chl[want[i][0]]={ts:m.ts,who:m.uid===u.uid?'You':m.bot?'Bot':String(m.name||'').split(' ')[0],text:p.gone?'Message deleted':p.hidden?'Message hidden':String(p.text||'').replace(/\*\*/g,'').slice(0,80)||(p.img?'📷 Photo':p.au?'🎤 Voice message':'')}})}
+ const ring=st==='ok'?(await call.ring(u)).ring:null;
+ return {st,unread,chv,chl,ring,...await presence()}}
 export function checkUser(b){const uid=String(b.uid||'');if(!/^[a-z0-9]{8,32}$/.test(uid))throw err(400,'bad uid');const c=checkName(b.name);if(!c.ok)throw err(400,c.error);const name=c.name;
  // Only the member's own uploaded photo is accepted; no shared/default photos.
  const av=typeof b.av==='string'&&b.av.startsWith('/api/avatar?u='+uid+'&v=')&&/^\/api\/avatar\?u=[a-z0-9]{8,32}&v=[a-z0-9]{1,12}$/.test(b.av)?b.av:null;return {uid,name,av}}
@@ -72,23 +78,24 @@ async function answer(cmd){const c=cmd.toLowerCase();
  return null}
 function faq(t){const s=t.toLowerCase();if(!/\?|^(bot|hey bot)/.test(s))return null;
  if(/\b(live|streaming|stream)\b/.test(s))return '/live';if(/\b(when|time|schedule|next service)\b/.test(s))return '/schedule';if(/\b(services?|programs?)\b/.test(s))return '/services';if(/\b(rules?)\b/.test(s))return '/rules';return null}
-export async function send(u,b,ip){const ch=String(b.ch||'');if(!IDS.has(ch))throw err(400,'bad channel');if(RO.has(ch))throw err(403,'#announcements is read-only');
- if(b.text!=null&&typeof b.text!=='string')throw err(400,'bad text');const raw=String(b.text||'');if(raw.length>1000)throw err(400,'Message too long (max 1000 characters)');let text=clean(raw);const hasImg=b.img!=null&&b.img!=='';if(!text&&!hasImg)throw err(400,'Empty message');
+export async function send(u,b,ip){const ch=String(b.ch||'');if(!IDS.has(ch))throw badCh(ch);if(RO.has(ch))throw err(403,'#announcements is read-only');
+ if(b.text!=null&&typeof b.text!=='string')throw err(400,'bad text');const raw=String(b.text||'');if(raw.length>1000)throw err(400,'Message too long (max 1000 characters)');let text=clean(raw);const hasImg=b.img!=null&&b.img!=='';const hasAu=b.au!=null&&b.au!=='';if(!text&&!hasImg&&!hasAu)throw err(400,'Empty message');if(hasImg&&hasAu)throw err(400,'Send the photo and the voice message separately');
  if(await one('GET','ban:'+u.uid))throw err(403,'You have been removed from the Brethren community',{banned:true});
  const ust=await getUser(u.uid);if(!ust)throw err(403,'Please join the community first');if(ust.st==='pending')throw err(403,'Your join request is waiting for approval',{pending:true});if(ust.st!=='ok')throw err(403,'Please join the community first');
  const mt=await one('TTL','mute:'+u.uid);if(mt>0)throw err(403,`You are muted for ${Math.ceil(mt/60)} more minute(s)`,{muted:mt});
  if(await limit('rlip:'+ip,20,10))throw err(429,'Slow down a little');const im=readImg(b,err);if(im&&(await limit('rlimg:'+u.uid,20,3600)||await limit('rlimgip:'+ip,40,3600)))throw err(429,'Too many photos — try again later');
+ const vo=readVoice(b,err);if(vo&&(await limit('rlau:'+u.uid,30,3600)||await limit('rlauip:'+ip,60,3600)))throw err(429,'Too many voice messages — try again later');
  const flood=await limit('rl:'+u.uid,6,10);const last=await one('GET','last:'+u.uid);await one('SET','last:'+u.uid,text.toLowerCase(),'EX',30);
  const links=(text.match(LINK)||[]).filter(l=>!OKLINK.test(l));
  const reason=flood?'flooding (too many messages)':BAD.test(text)?'inappropriate language':links.length?'outside links are not allowed':last===text.toLowerCase()&&text.length>3?'repeated message (spam)':/(.)\1{14,}/.test(text)||(text.length>30&&text===text.toUpperCase()&&/[A-Z]{20}/.test(text))?'spam / shouting':null;
  let reply=null;if(b.reply&&/^[\w]{6,20}$/.test(b.reply)){const r=J(await one('HGET','c:'+ch+':m',b.reply));if(r)reply=replyOf(r)}
- const img=im&&!reason?await storeImg(im,90*86400):null;const cid=CID.test(String(b.cid||''))?b.cid:null;
- const m={id:id(),uid:u.uid,name:u.name,av:u.av,text:reason?'':text,ts:Date.now(),reply,r:{},...(img?{img}:{}),...(cid?{cid}:{}),...(reason?{hidden:true,why:reason,flag:true,orig:text||'[photo]'}:{})};
+ const img=im&&!reason?await storeImg(im,90*86400):null;const au=vo&&!reason?await storeVoice(vo,90*86400):null;const cid=CID.test(String(b.cid||''))?b.cid:null;
+ const m={id:id(),uid:u.uid,name:u.name,av:u.av,text:reason?'':text,ts:Date.now(),reply,r:{},...(img?{img}:{}),...(au?{au}:{}),...(cid?{cid}:{}),...(reason?{hidden:true,why:reason,flag:true,orig:text||'[photo]'}:{})};
   await put(ch,m);
  if(reason)return {message:m,mod:await strike(u,reason,ch)};
  const cmd=!text?null:text.startsWith('/')?text.split(/\s/)[0]:faq(text);if(cmd){const a=await answer(cmd,u,ch);if(a)await botSay(ch,a,{reply:{id:m.id,name:u.name,text:text.slice(0,120)}});else if(text.startsWith('/'))await botSay(ch,`I don't know ${cmd}. Type /help.`)}
  return {message:m}}
-const chOf=b=>{const ch=String(b.ch||'');if(!IDS.has(ch))throw err(400,'bad channel');return ch};
+const chOf=b=>{const ch=String(b.ch||'');if(!IDS.has(ch))throw badCh(ch);return ch};
 const mutedCheck=async u=>{const mt=await one('TTL','mute:'+u.uid);if(mt>0)throw err(403,`You are muted for ${Math.ceil(mt/60)} more minute(s)`,{muted:mt})};
 const save=(ch,m)=>run([['HSET','c:'+ch+':m',m.id,JSON.stringify(m)],['INCR','c:'+ch+':v'],['INCR','gv']]);
 export async function react(u,b,ip){if((await getUser(u.uid))?.st!=='ok')throw err(403,'Only approved members can react');const ch=chOf(b);if(await limit('rli:'+ip,60,10))throw err(429,'Slow down');if(await limit('rlr:'+u.uid,30,10))throw err(429,'Slow down');
@@ -97,25 +104,26 @@ const okText=t=>{if(BAD.test(t))throw err(400,'Not saved: please keep to the com
 async function edit(u,b){const ch=chOf(b);if(RO.has(ch))throw err(403,'read-only');await mutedCheck(u);if(await limit('rled:'+u.uid,20,60))throw err(429,'Slow down');const m=J(await one('HGET','c:'+ch+':m',String(b.id)));canEdit(m,u.uid,err);
  if(typeof b.text!=='string'||b.text.length>1000)throw err(400,'Message too long (max 1000 characters)');const t=clean(b.text);if(!t)throw err(400,'Empty message');okText(t);m.text=t;m.ed=Date.now();await save(ch,m);return {message:pub(m)}}
 async function unsend(u,b){const ch=chOf(b);if(await limit('rlde:'+u.uid,20,60))throw err(429,'Slow down');const m=J(await one('HGET','c:'+ch+':m',String(b.id)));if(!canDelete(m,u.uid,err))return {ok:true};
- await save(ch,gone(m));await dropImg(m);await run([['LREM','pin:'+ch,0,m.id]]);return {ok:true}}
+ await save(ch,gone(m));await dropImg(m);await dropVoice(m);await run([['LREM','pin:'+ch,0,m.id]]);return {ok:true}}
 async function typing(u,b){if(await limit('rlty:'+u.uid,40,60))return {ok:true};const ch=chOf(b);if(RO.has(ch))return {ok:true};const k='typ:c:'+ch;
  if(b.on==='0'){await one('HDEL',k,u.uid);return {ok:true}}await run([['HSET',k,u.uid,JSON.stringify({n:u.name,t:Date.now()})],['EXPIRE',k,20]]);return {ok:true}}
 const KEY=/^[A-Za-z0-9_-]{32,64}$/;const hk=k=>createHash('sha256').update('cw-uk:'+k).digest('hex');
 // Device-key auth: the first authenticated request claims the uid; later requests must present the same key.
 async function auth(uid,k){if(typeof k!=='string'||!KEY.test(k))throw err(401,'Please reload the app (missing device key)');const h=hk(k);const cur=await one('GET','uk:'+uid);
  if(!cur){await one('SET','uk:'+uid,h);return}const a=Buffer.from(cur),b=Buffer.from(h);if(a.length!==b.length||!timingSafeEqual(a,b))throw err(403,'This profile belongs to another device')}
-const dm=makeDm({err,limit,getUser,BAD,LINK,OKLINK,clean});export const status=makeStatus({err,limit,BAD,LINK,OKLINK,clean});
+const dm=makeDm({err,limit,getUser,BAD,LINK,OKLINK,clean});const call=makeCall({err,limit,getUser,blocked:dm.blocked,dmCall:dm.call});export const status=makeStatus({err,limit,BAD,LINK,OKLINK,clean});
 const needOk=async u=>{const r=await getUser(u.uid);if(r?.st!=='ok')throw err(403,r?.st==='pending'?'Direct messages open once your join request is approved':'Please join the community first',{pending:r?.st==='pending'});if(await one('GET','ban:'+u.uid))throw err(403,'You have been removed from the Brethren community',{banned:true})};
 export async function handle(method,q,body,ip){if(!configured())throw err(503,'Chat server is not set up yet',{configured:false});
- const a=q.a;if(a==='info')return {configured:true,store:kind(),channels:CHANNELS,pinned:PINNED,approval:await needApproval()};
+ const a=q.a;if(a==='info')return {configured:true,store:kind(),channels:CHANNELS,ro:[...RO],pinned:PINNED,approval:await needApproval(),turn:!!turnMode()};
  if(typeof a!=='string')throw err(400,'bad action');
  if(a==='online'){if(await limit('rlo:'+ip,30,10))throw err(429,'Slow down');return online()}
  if(a==='state'||a==='older'){if(typeof q.ch!=='string'||q.ch.length>40)throw err(400,'bad channel');if(await limit('rlq:'+ip,400,10))throw err(429,'Slow down')}
  if(a==='state')return state(q.ch,q.v);if(a==='older')return older(q.ch,q.before);
  if(a==='search'){if(typeof q.ch!=='string'||!IDS.has(q.ch)||typeof q.q!=='string')throw err(400,'bad search');if(await limit('rlsq:'+ip,30,60))throw err(429,'Slow down');return {results:await searchKey('c:'+q.ch,q.q)}}
  if(a==='lp'){if(await limit('rllp:'+ip,60,60))throw err(429,'Slow down');const p=await ytPreview(String(q.v||''));if(!p)throw err(400,'bad link');return p}
- if(method!=='POST')throw err(405,'POST required');if(!body||typeof body!=='object'||Array.isArray(body))throw err(400,'bad body');for(const f of ['uid','name','av','ch','text','reply','e','id','k','peer','v','on','reason','note','img','w','h','cid','q','kind','bg','font','st','before'])if(body[f]!=null&&typeof body[f]!=='string')throw err(400,'bad '+f);
- const big=['send','dmsend','stpost'].includes(a);if(!big&&body.img!=null)throw err(400,'bad img');if(JSON.stringify(body).length>(big?460000:4000))throw err(413,'payload too large');const u=checkUser(body);
+ if(method!=='POST')throw err(405,'POST required');if(!body||typeof body!=='object'||Array.isArray(body))throw err(400,'bad body');for(const f of ['uid','name','av','ch','text','reply','e','id','k','peer','v','on','reason','note','img','w','h','cid','q','kind','bg','font','st','before','sdp','cand','video','why','au','ad','wf'])if(body[f]!=null&&typeof body[f]!=='string')throw err(400,'bad '+f);
+ const big=['send','dmsend','stpost'].includes(a);if(!big&&body.img!=null)throw err(400,'bad img');if(!['send','dmsend'].includes(a)&&body.au!=null)throw err(400,'bad au');const sig=['callstart','callans','callice'].includes(a);
+ if(JSON.stringify(body).length>(big?(body.au?1460000:460000):sig?48000:4000))throw err(413,'payload too large');const u=checkUser(body);
  if(await limit('rlpost:'+ip,240,10))throw err(429,'Slow down');await auth(u.uid,body.k);
  if(a==='hb')return heartbeat(u);if(a==='join')return join(u,ip);if(a==='send')return send(u,body,ip);if(a==='react')return react(u,body,ip);
  if(a==='edit'){await needOk(u);return edit(u,body)}if(a==='unsend'){await needOk(u);return unsend(u,body)}if(a==='typing'){await needOk(u);return body.peer?dm.typing(u,body):typing(u,body)}
@@ -124,5 +132,9 @@ export async function handle(method,q,body,ip){if(!configured())throw err(503,'C
  if(a==='stlist'){await needOk(u);return status.list(u)}if(a==='stpost'){await needOk(u);await mutedCheck(u);return status.post(u,body,ip)}if(a==='stview'){await needOk(u);return status.view(u,body)}
  if(a==='stviews'){await needOk(u);return status.views(u,body)}if(a==='stdel'){await needOk(u);return status.del(u,body)}
  if(a==='dml'){await needOk(u);return dm.list(u)}if(a==='dmget'){await needOk(u);return dm.get(u,body)}if(a==='dmsend'){await needOk(u);return dm.send(u,body,ip,status)}
+ // v29 calls (1:1 WebRTC signaling)
+ if(a==='ice'){await needOk(u);if(await limit('rlice:'+u.uid,30,600))throw err(429,'Slow down');return iceServers()}
+ if(a==='ring'){await needOk(u);return call.ring(u)}if(a==='callstart'){await needOk(u);return call.start(u,body,ip)}if(a==='callpoll'){await needOk(u);return call.poll(u,body)}
+ if(a==='callans'){await needOk(u);return call.answer(u,body)}if(a==='callice'){await needOk(u);return call.cand(u,body)}if(a==='callend'){await needOk(u);return call.end(u,body)}if(a==='calllog'){await needOk(u);return call.log(u)}
  if(a==='block'){await needOk(u);return dm.block(u,body)}if(a==='report'){await needOk(u);return dm.report(u,body,ip)}
  throw err(400,'unknown action')}
