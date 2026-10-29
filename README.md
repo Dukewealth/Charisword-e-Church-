@@ -116,6 +116,16 @@ After a new deploy, installed PWAs may need **New update available · Refresh** 
 - **Launch:** only the logo intro shows — black manifest background/theme, black iOS startup images, inline `#boot` matching the intro's first frame. (Android still shows its OS icon splash briefly, now on black.)
 - Nav (mobile): Live · Services · Grow · Brethren · Movies.
 
+## v31 (1.20.0) — Brethren polish
+
+A refinement of the v29 Midnight design (not a redesign): same tabs (Chats | Channels | Calls), same navigation and features.
+
+- **DMs:** the contact's name and avatar appear only in the header; the large profile block is replaced by a slim privacy note, and bubbles carry no avatars or names.
+- **Channels:** the sender's name shows once, on the first message of a run; avatars removed from the message list.
+- **Bubbles:** grouped runs with tight spacing (break on sender change, a 5-minute gap, or a date separator) and a single tail on the last bubble; time and ticks inside the bubble; sticky date pills.
+- **Composer:** one calm pill on a solid bar, soft warm focus glow (the always-on orange outline is gone), 16px text on phones, and the input now re-fits its height after the buttons change.
+- **Lists:** roomier chat rows, clearer type hierarchy, brighter muted text for contrast, refined unread badges, better empty states ("No results" for search, "Start a call" on the empty Calls tab), and gentle tab transitions that respect reduced motion.
+
 ## v30.1 (1.19.1) — iOS redesign rolled back
 - The v30 iOS / WhatsApp-for-iOS redesign of Brethren was reverted; Brethren looks and works exactly as in v29.
 - Kept: the Calls-log fix (`api/_call.js` returns `peer:{uid,name,av}`, old entries normalised on read) so the Calls list shows names and call-back works.

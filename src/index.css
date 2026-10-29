@@ -183,7 +183,7 @@ body:has(.m-conv:not(.conv-out)) .bm-app{transform:translateX(-20%);filter:brigh
 .br-theme .wa-unread{background:linear-gradient(135deg,var(--br-g1),var(--br-g2));color:#2A1206}
 .br-theme .grad{background-image:linear-gradient(135deg,var(--br-g1),var(--br-g2))}
 .br-theme .text-brand{color:var(--br-warm)}
-.br-theme [class*="ring-brand"]{--tw-ring-color:color-mix(in srgb,var(--br-warm) 40%,transparent)}
+.br-theme [class*=" ring-brand"],.br-theme [class^="ring-brand"]{--tw-ring-color:color-mix(in srgb,var(--br-warm) 40%,transparent)}
 .br-theme [class*="bg-brand/"]{background-color:color-mix(in srgb,var(--br-warm) 14%,transparent)}
 .br-theme [class*="bg-[#1f2023]"],.br-theme [class*="bg-[#1c1d21]"],.br-theme [class*="bg-[#1f2025]"],.br-theme [class*="bg-[#25262b]"],.br-theme [class*="bg-[#17181c]"],.br-theme [class*="bg-[#111214]"],.br-theme [class*="bg-[#141518]"]{background-color:var(--br-elev2)}
 .br-theme [class*="bg-[#2a2b30]"],.br-theme [class*="bg-[#1d1e21]"]{background-color:var(--br-elev2)}
@@ -209,3 +209,54 @@ emoji-picker.cw-emoji{width:100%;height:100%;--background:transparent;--border-c
 .sticker-img{filter:drop-shadow(0 6px 14px rgba(0,0,0,.35));animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
 .br-theme .emoji-panel,.br-theme .emoji-card{background:var(--br-elev2)!important}
 @media (prefers-reduced-motion:reduce){.sticker-img{animation:none}}
+/* ===== v31: Brethren polish (same Midnight identity; cleaner chat, calmer list) ===== */
+.br-theme{--br-muted:#A7B0C6}
+.br-theme[data-br=classic]{--br-muted:rgba(255,255,255,.6)}
+/* bubbles: rounder, tail only on the last bubble of a run (bottom corner), time + ticks inside */
+.br-theme .wa-b{border-radius:16px;box-shadow:0 1px 1px rgba(0,0,0,.28)}
+.br-theme .wa-b.tail-in{border-radius:16px 16px 16px 5px}.br-theme .wa-b.tail-out{border-radius:16px 16px 5px 16px}
+.br-theme .wa-b.tail-in::before,.br-theme .wa-b.tail-out::before{top:auto;bottom:0;width:9px;height:14px}
+.br-theme .wa-b.tail-in::before{left:-6px;clip-path:path('M9 0C9 7 6 12 0 14H9Z')}
+.br-theme .wa-b.tail-out::before{right:-6px;clip-path:path('M0 0C0 7 3 12 9 14H0Z');background:var(--br-out2)}
+.br-theme .msg-text{letter-spacing:-.003em}
+.br-theme .wa-b .meta{font-size:11px;font-variant-numeric:tabular-nums;margin-top:.55em}
+.br-theme .wa-b .meta svg{width:15px;height:15px}
+.br-theme .wa-out{background:linear-gradient(170deg,var(--br-out1),var(--br-out2))}
+.br-theme .author-name{letter-spacing:.005em}
+/* date pills stay pinned while scrolling */
+.br-theme .day-sep span{background:color-mix(in srgb,var(--br-elev2) 92%,transparent)!important;color:var(--br-muted)!important;font-size:11.5px;border-radius:999px;padding:0 12px;box-shadow:0 0 0 1px var(--br-line),0 2px 6px rgba(0,0,0,.25)}
+.br-theme .e2e-pill{background:color-mix(in srgb,#3a2a10 80%,var(--br-bg));color:#FFD9A0}
+/* composer: one calm pill, soft focus glow, round action */
+.br-theme .wa-composer{background:var(--br-bg2);padding-top:2px}
+.br-theme .typing-line,.br-theme .typing-gap{background:var(--br-bg2);box-shadow:0 -1px 0 var(--br-line);margin:0;height:18px}
+.br-theme .wa-pill{background:var(--br-elev2)!important;box-shadow:0 0 0 1px var(--br-line),0 2px 10px rgba(0,0,0,.25);--tw-ring-color:transparent;transition:box-shadow .2s}
+.br-theme .wa-pill:focus-within{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--br-warm) 55%,transparent),0 2px 14px rgba(0,0,0,.3)}
+.br-theme .wa-pill textarea{font-size:16px}
+@media (min-width:768px){.br-theme .wa-pill textarea{font-size:14.5px}}
+.br-theme .wa-pill button{color:var(--br-muted)}.br-theme .wa-pill button:hover{color:var(--br-text)}
+.br-theme .compose-banner,.br-theme .compose-img{background:var(--br-elev2)!important}
+.br-theme .mic-btn,.br-theme .send,.br-theme .dm-send{box-shadow:0 4px 14px rgba(255,122,89,.35)}
+/* conversation header */
+.br-theme .wa-head{box-shadow:0 1px 0 var(--br-line);border-color:transparent!important}
+.br-theme .wa-head .font-semibold{font-size:15px;letter-spacing:-.005em}.br-theme .dm-sub,.br-theme .ch-sub{font-size:11.5px}
+/* chat list rows */
+.br-theme .bm-item{padding-top:10px;padding-bottom:10px;transition:background .15s}
+.br-theme .bm-item .text-\[15px\]{font-size:16px;letter-spacing:-.01em}
+.br-theme .bm-item .text-\[13px\]{font-size:14px}
+.br-theme .bm-item .text-\[11px\]{font-size:11.5px;font-variant-numeric:tabular-nums}
+.br-theme .bm-item .text-white\/50{color:var(--br-muted)}
+.br-theme .bm-row+.bm-row .bm-item>span:last-child{box-shadow:0 -1px 0 color-mix(in srgb,var(--br-line) 80%,transparent)}
+.br-theme .wa-unread{min-width:21px;height:21px;font-size:11px;letter-spacing:-.01em;box-shadow:0 2px 8px rgba(255,122,89,.35)}
+.br-theme .wa-unread[class*="!bg-white"]{box-shadow:none}
+.br-theme .bm-gh{letter-spacing:.12em;font-size:11px}
+.br-theme .bm-head .text-\[23px\]{font-size:24px}
+.br-theme .bm-seg{height:42px}.br-theme .bm-tab{font-size:13.5px}
+/* smoother pane changes */
+@keyframes bmPane{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.br-theme .bm-pane{animation:bmPane .28s cubic-bezier(.2,.8,.2,1) both}
+/* empty states */
+.br-theme .bm-empty{line-height:1.5}
+.br-theme .bm-empty .text-\[12\.5px\]{color:var(--br-muted)}
+@media (prefers-reduced-motion:reduce){.br-theme .bm-pane{animation:none}.br-theme .wa-pill{transition:none}}
+.br-theme .ch-dot.wa-unread{width:11px;height:11px;min-width:0;font-size:0;padding:0}
+.br-theme div:has(> .chat-filter:focus){box-shadow:0 0 0 1.5px color-mix(in srgb,var(--br-warm) 55%,transparent)}
