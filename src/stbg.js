@@ -1,0 +1,3 @@
+// Status backgrounds and fonts (shared by the app and the admin panel). Index = value stored on the server (bg 0-7, font 0-3).
+export const BGS=['linear-gradient(135deg,#ff7a18,#af002d 70%)','linear-gradient(135deg,#f7971e,#c2410c)','linear-gradient(135deg,#0f2027,#2c5364)','linear-gradient(135deg,#8e2de2,#4a00e0)','linear-gradient(135deg,#11998e,#38ef7d)','linear-gradient(135deg,#ee0979,#ff6a00)','linear-gradient(135deg,#232526,#414345)','linear-gradient(135deg,#1e3c72,#2a5298)'];
+export const FONTS=[{n:'Sans',f:'Inter,system-ui,sans-serif',w:700},{n:'Serif',f:'Georgia,"Times New Roman",serif',w:600},{n:'Script',f:'"Brush Script MT","Segoe Script","Snell Roundhand",cursive',w:400},{n:'Mono',f:'ui-monospace,Menlo,Consolas,monospace',w:600}];

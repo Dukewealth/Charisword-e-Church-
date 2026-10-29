@@ -6,7 +6,7 @@ const h=s=>createHash('sha256').update(String(s)).digest('hex');
 const same=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)};
 // WebP signature: "RIFF" <size> "WEBP" then a VP8/VP8L/VP8X chunk; RIFF size must match.
 export function isWebp(b){return b.length>=20&&b.toString('latin1',0,4)==='RIFF'&&b.toString('latin1',8,12)==='WEBP'&&/^VP8[ LX]$/.test(b.toString('latin1',12,16))&&b.readUInt32LE(4)+8===b.length}
-async function limited(key,max,sec){const [n]=await run([['INCR',key],['EXPIRE',key,sec]]);return n>max}
+async function limited(key,max,sec){const [n,t]=await run([['INCR',key],['TTL',key]]);if(n===1||t<0)await run([['EXPIRE',key,sec]]);return n>max}
 const ipOf=req=>String(req.headers['x-forwarded-for']||req.socket?.remoteAddress||'x').split(',')[0].trim();
 export default async function handler(req,res){res.setHeader('Vary','Origin');res.setHeader('X-Content-Type-Options','nosniff');
  const fail=(c,m)=>{res.setHeader('Cache-Control','no-store');res.status(c).json({error:m})};

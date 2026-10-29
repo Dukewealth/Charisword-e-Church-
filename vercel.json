@@ -44,6 +44,10 @@
    "destination": "/api/chat?a=avatar"
   },
   {
+   "source": "/api/img/:id",
+   "destination": "/api/chat?a=img&id=:id"
+  },
+  {
    "source": "/((?!api/).*)",
    "destination": "/index.html"
   }

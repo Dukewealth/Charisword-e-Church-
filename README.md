@@ -97,3 +97,10 @@ After a new deploy, installed PWAs may need **New update available · Refresh** 
 - CSP: `connect-src` + R2, `script-src 'wasm-unsafe-eval'` (pdf.js image decoders), `style-src/font-src blob:` and `frame-src 'self' blob:` (epub.js).
 - **R2 CORS needed for the reader** (pdf.js/epub.js fetch the presigned URL cross-origin). Bucket → Settings → CORS:
   `[{"AllowedOrigins":["https://charisword-echurch.vercel.app"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["Range"],"ExposeHeaders":["Accept-Ranges","Content-Range","Content-Length"],"MaxAgeSeconds":86400}]`
+
+## v28 — Brethren free pass, WhatsApp-grade chat, Status, logo intro
+- **Free pass:** joining Brethren is instant. Admin → Overview has a *Require approval* switch (default off); turning it off approves everyone pending. Mute/ban/moderation unchanged.
+- **Chat (channels + DMs):** replies/quotes, reactions, edit (time-limited) and delete-for-everyone, typing indicators, DM read receipts (sent/delivered/seen), online / last seen, compressed photo messages (`/api/img/:id`, magic-byte checked, size-capped, served sandboxed + nosniff), YouTube previews via fixed oEmbed only (no arbitrary URL fetches → no SSRF), search, date separators, unread markers, jump-to-latest, swipe-to-reply, long-press menus, optimistic send with retry, new-chat picker, full-screen mobile conversations with back button. Voice notes not included.
+- **Status:** 24h text (background + font) or photo stories, unseen/seen rings, full-screen viewer (tap, hold, swipe), reply into DM, viewers list, delete own; admins can remove from the Statuses tab. Rate-limited and size-capped.
+- **Intro:** transparent cut-out logo with glow, blur-in, ring and light sweep (~2s, once per session, tap/Esc to skip, honours reduced motion; `?intro=0/1`).
+- **Fix:** rate limiter used sliding expiry (INCR+EXPIRE on every hit) so busy keys never reset; now a fixed window. Per-IP limits raised for shared mobile IPs.
