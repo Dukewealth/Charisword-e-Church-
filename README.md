@@ -87,3 +87,13 @@ After a new deploy, installed PWAs may need **New update available · Refresh** 
 - The former **Podcast** page is **Grow** in the sidebar, mobile tabs, home row and promo. Icon is a modern sprout (`ic.grow`) instead of the microphone.
 - Third page toggle **Library**: searchable catalog of Audio + Music with All / Messages / Music filters and Continue listening. Tab choice still stored in `cw-pod-tab`.
 - Old `cw-nav` detail `Podcast` still opens Grow.
+
+## v27 — Grow (Audio | Music | Library)
+
+- **Podcast is now Grow** (Lucide *Sprout* icon) in the sidebar, mobile nav, headings and search badges. Route `/grow` (`?tab=audio|music|library`); `/podcast` redirects to `/grow` (308 in `vercel.json` and client-side).
+- **Library** = ministerial books from Telegram **@cwdigilibraryofficial** (public preview disabled, ~909 subscribers). Books are mirrored by `scripts/podsync` (3rd channel, KV `lib:*`, R2 `books/<id>.<pdf|epub>` + `book-covers/<id>.jpg`). Cover = photo posted next to the book (2 h pairing; a real photo replaces a generated cover), else page 1 rendered with PyMuPDF, else Telegram's thumbnail. Title/author/category from caption (`Title by Author`, `Author:`, `Category:`, `#Hashtag`), then filename (`Title - Author.pdf`), then embedded metadata. The Telegram webhook ignores the library channel.
+- API: `/api/podcasts` now also returns `books` + `library_channel` (only books whose file is on R2); `/api/books/file/:id` → `{url,format}` (2 h presigned R2 URL, `no-store`); covers via `/api/podcasts/art/b<id>`.
+- **Reader** (`src/Reader.jsx`, lazy chunk): PDF via self-hosted pdf.js legacy build (worker + `/pdfjs/{wasm,standard_fonts,cmaps}` copied at build, `isEvalSupported:false`, no annotation/scripting layer), EPUB via epub.js in iframes sandboxed `allow-same-origin` only (no scripts/popups). Page nav (buttons, ←/→, swipe, tap edges, slider), zoom 60–300 %, dark/light page, full screen, position saved locally (`cw-book-pos`), Continue reading row.
+- CSP: `connect-src` + R2, `script-src 'wasm-unsafe-eval'` (pdf.js image decoders), `style-src/font-src blob:` and `frame-src 'self' blob:` (epub.js).
+- **R2 CORS needed for the reader** (pdf.js/epub.js fetch the presigned URL cross-origin). Bucket → Settings → CORS:
+  `[{"AllowedOrigins":["https://charisword-echurch.vercel.app"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["Range"],"ExposeHeaders":["Accept-Ranges","Content-Range","Content-Length"],"MaxAgeSeconds":86400}]`
