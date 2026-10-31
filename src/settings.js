@@ -13,4 +13,3 @@ export const saverCap=()=>cur.dataSaver?Math.max(356,Math.round(854/Math.min(2,w
 export const wantQuality=()=>cur.dataSaver?'large':cur.quality&&cur.quality!=='auto'?cur.quality:'hd1080';
 
 // v33: minimum CSS layout width for the player (scaled down to fit) so YouTube's size-based ABR allows the wanted quality.
-export const minLayout=()=>cur.dataSaver?0:({hd1080:1920,hd720:1280,large:854,medium:640}[wantQuality()]||1920);

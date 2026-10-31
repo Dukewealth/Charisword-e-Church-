@@ -332,3 +332,17 @@ emoji-picker.cw-emoji{width:100%;height:100%;--background:transparent;--border-c
 .lc-err{margin-top:6px;padding:0 4px;font-size:11.5px;color:#ffb4a8}
 @media (prefers-reduced-motion:reduce){.lc-fab,.lc-panel,.lc-bubble,.lc-fab-badge{animation:none!important}.lc-bubble{animation:lcFade .01s linear 5s forwards!important}.lc-pulse,.lc-float{display:none}.lc-fab,.lc-panel,.lc-bubbles{transition:none}}
 .cover-cap{will-change:transform}
+
+/* v33.1 player scroll lock: nothing behind or on the player pans, bounces or pull-to-refreshes; the chat list scrolls on its own */
+html.cw-lock,html.cw-lock body{overflow:hidden!important;overscroll-behavior:none!important}
+.curtain[data-mode=overlay]{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+.curtain[data-mode=overlay] input,.curtain[data-mode=overlay] textarea{-webkit-user-select:text;user-select:text}
+.curtain[data-mode=overlay] [data-scroll]{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+/* v33.1 Cinema Stream mode: dark surround; the whole 16:9 picture is visible (contain, never cropped/zoomed),
+   centred with black bars only where the screen ratio differs; a slim 2px orange frame hugs the exact video edges. */
+.curtain[data-mode=overlay],.cw-immersive .curtain[data-mode=overlay]{background:#000!important;padding:0!important;box-shadow:none!important}
+.curtain[data-mode=overlay] .frame-inner,.cw-immersive .curtain[data-mode=overlay] .frame-inner{border-radius:0!important;background:#000;box-shadow:none}
+.cine-box{box-shadow:0 0 0 2px #ff6a00,0 0 26px 2px rgba(255,106,0,.28);border-radius:2px}
+.cine-poster{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(calc(100cqw - 4px),calc((100cqh - 4px)*16/9));aspect-ratio:16/9;overflow:hidden;box-shadow:0 0 0 2px #ff6a00}
+.lc-yt{display:inline-block;width:14px;height:10px;margin-right:4px;vertical-align:-1px;flex:none}

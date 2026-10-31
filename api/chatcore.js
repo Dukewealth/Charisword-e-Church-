@@ -1,5 +1,5 @@
 import {checkName} from '../src/name.js';import {createHash,timingSafeEqual} from 'node:crypto';import {makeDm} from './_dm.js';import {J,readImg,storeImg,dropImg,replyOf,canEdit,canDelete,gone,toggleReact,searchKey,ytPreview,CID} from './_chatx.js';import {makeStatus} from './_status.js';import {readVoice,storeVoice,dropVoice} from './_voice.js';import {makeCall,iceServers,turnMode} from './_call.js';
-import {run,one,configured,kind} from './chatstore.js';import {fetchChannel,CATS} from './channelcore.js';import {fetchLive} from './livecore.js';
+import {run,one,configured,kind} from './chatstore.js';import {fetchChannel,CATS} from './channelcore.js';import {fetchLive} from './livecore.js';import {ytChat} from './_ytchat.js';
 import {channels,READONLY,archived} from './_channels.js';
 // v29: channel list lives in _channels.js (env-overridable). Archived channels keep their KV data but are hidden + closed.
 export const CHANNELS=channels();
@@ -124,6 +124,7 @@ export async function handle(method,q,body,ip){if(!configured())throw err(503,'C
  if(typeof a!=='string')throw err(400,'bad action');
  if(a==='online'){if(await limit('rlo:'+ip,30,10))throw err(429,'Slow down');return online()}
  if(a==='state'||a==='older'){if(typeof q.ch!=='string'||q.ch.length>40)throw err(400,'bad channel');if(await limit('rlq:'+ip,400,10))throw err(429,'Slow down')}
+ if(a==='yt'){const ch=String(q.ch||'');if(!LIVECH.test(ch))throw badCh(ch);if(await limit('rlyt:'+ip,120,10))throw err(429,'Slow down');const l=await fetchLive().catch(()=>null);if(!l?.live||'live-'+l.videoId!==ch)return {items:[],live:false};const r=await ytChat(ch.slice(5));return {items:r.items||[],src:r.src}}
  if(a==='state')return state(q.ch,q.v);if(a==='older')return older(q.ch,q.before);
  if(a==='search'){if(typeof q.ch!=='string'||!IDS.has(q.ch)||typeof q.q!=='string')throw err(400,'bad search');if(await limit('rlsq:'+ip,30,60))throw err(429,'Slow down');return {results:await searchKey('c:'+q.ch,q.q)}}
  if(a==='lp'){if(await limit('rllp:'+ip,60,60))throw err(429,'Slow down');const p=await ytPreview(String(q.v||''));if(!p)throw err(400,'bad link');return p}

@@ -4,6 +4,8 @@
 // messages rise as ephemeral bubbles at the bottom-left (max 3, ~5 s each), emoji-only messages float up by the FAB.
 import {useEffect,useRef,useState,useCallback} from 'react';import {MessageCircleMore,X,SendHorizontal,Eye} from 'lucide-react';
 import {api} from './chatapi.js';import {useProfile} from './profile.js';import {Rich,rid} from './chatkit.jsx';import {Avatar} from './Photo.jsx';
+const YTI=()=><svg viewBox="0 0 24 24" className="lc-yt" role="img" aria-label="from YouTube"><path fill="#ff0033" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8z"/><path fill="#fff" d="M9.75 15.3 15.5 12 9.75 8.7z"/></svg>;
+const YT_EVERY=8000;
 const QUICK=['🙏','🔥','❤️','🙌','👏','😭'];const IDLE=6000,BUBBLE=5200,MAXB=3;
 const EMOJI_ONLY=/^(?:\p{Extended_Pictographic}|\uFE0F|\u200D|\s){1,12}$/u;
 const nameHue=s=>{let h=0;for(const c of String(s||''))h=(h*31+c.codePointAt(0))%360;return h};
@@ -14,8 +16,9 @@ export function useViewers(on){const [n,setN]=useState(null);useEffect(()=>{if(!
  f();const t=setInterval(f,45000);return()=>{dead=true;clearInterval(t)}},[on]);return n}
 export const Watching=({n,className=''})=>n==null?null:<span className={`lv-watch inline-flex items-center gap-1 tabular-nums ${className}`} aria-label={`${n} watching on YouTube`}><Eye className="w-3.5 h-3.5" strokeWidth={2}/>{fmtN(n)} watching</span>;
 const nameOf=(m,me)=>m.uid===me?'You':m.name||'Guest';
+const nameEl=(m,me,cls,c)=><span className={cls} style={{color:c}}>{m.yt&&<YTI/>}{nameOf(m,me)}</span>;
 export default function LiveChat({videoId,viewers,onJoin,ctl=true}){const ch='live-'+videoId;const p=useProfile();
- const [msgs,setMsgs]=useState([]);const [text,setText]=useState('');const [err,setErr]=useState('');const [closed,setClosed]=useState(false);
+ const [msgs,setMsgs]=useState([]);const [yt,setYt]=useState([]);const ytSeen=useRef(new Set());const ytFirst=useRef(true);const [text,setText]=useState('');const [err,setErr]=useState('');const [closed,setClosed]=useState(false);
  const [open,setOpen0]=useState(false);const [unread,setUnread]=useState(0);const [pulse,setPulse]=useState(0);const [bubbles,setBubbles]=useState([]);const [floats,setFloats]=useState([]);
  const v=useRef(null);const box=useRef();const inp=useRef();const stick=useRef(true);const seen=useRef(new Set());const first=useRef(true);const openR=useRef(false);const idle=useRef();const focus=useRef(false);const textR=useRef('');textR.current=text;
  const setOpen=o=>{openR.current=o;setOpen0(o);if(o){setUnread(0);setBubbles([])}};
@@ -30,7 +33,15 @@ export default function LiveChat({videoId,viewers,onJoin,ctl=true}){const ch='li
   first.current=false;list.forEach(m=>seen.current.add(m.id));
   setMsgs(o=>{const pend=o.filter(m=>m.pending&&!list.some(x=>x.cid===m.cid));return [...list,...pend].slice(-150)})}catch(e){}},[ch,p.uid,float,bubble]);
  useEffect(()=>{v.current=null;first.current=true;seen.current=new Set();setMsgs([]);setUnread(0);setBubbles([]);pull();const t=setInterval(()=>{if(!document.hidden)pull()},2500);return()=>clearInterval(t)},[pull]);
- useEffect(()=>{const b=box.current;if(b&&stick.current)b.scrollTop=b.scrollHeight},[msgs,open]);
+ // v33.1: read-only YouTube live chat (server-side shared fetch, see api/_ytchat.js), merged in with a YouTube badge
+ const pullYt=useCallback(async()=>{try{const r=await api('yt',{ch,get:true});const list=(r.items||[]).map(x=>({...x,uid:'yt:'+x.name,yt:true}));
+  if(!ytFirst.current){let n=0;list.filter(m=>!ytSeen.current.has(m.id)).slice(-4).forEach(m=>{const t=String(m.text||'').trim();if(EMOJI_ONLY.test(t))float(t.slice(0,8));if(!openR.current){n++;if(!EMOJI_ONLY.test(t))bubble(m)}});if(n){setUnread(u=>u+n);setPulse(x=>x+1)}}
+  ytFirst.current=false;list.forEach(m=>ytSeen.current.add(m.id));setYt(o=>{const ids=new Set(o.map(m=>m.id));const add=list.filter(m=>!ids.has(m.id));return add.length?[...o,...add].slice(-100):o})}catch(e){}},[ch,float,bubble]);
+ useEffect(()=>{ytSeen.current=new Set();ytFirst.current=true;setYt([]);pullYt();const t=setInterval(()=>{if(!document.hidden)pullYt()},YT_EVERY);return()=>clearInterval(t)},[pullYt]);
+ const all=yt.length?[...msgs,...yt].sort((a,b)=>(a.pending?1:0)-(b.pending?1:0)||(a.ts||0)-(b.ts||0)).slice(-180):msgs;
+ useEffect(()=>{const b=box.current;if(b&&stick.current)b.scrollTop=b.scrollHeight},[msgs,yt,open]);
+ // wheel fallback: some Chromium builds don't wheel-scroll this list inside the locked player layer — nudge it manually if native scroll didn't move
+ const wheel=e=>{bump();const b=e.currentTarget,st=b.scrollTop,d=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?b.clientHeight:1);setTimeout(()=>{if(b.scrollTop===st)b.scrollTop=st+d},60)};
  const send=async t=>{t=String(t||'').trim();if(!t)return;setErr('');bump();const cid=rid();const mine={id:'p'+cid,cid,uid:p.uid,name:p.name,av:p.av,text:t,ts:Date.now(),pending:true};stick.current=true;setMsgs(o=>[...o,mine]);if(EMOJI_ONLY.test(t))float(t.slice(0,8));
   try{const r=await api('send',{body:{ch,text:t,cid}});if(r.mod)setErr(r.message?.why?`Hidden: ${r.message.why}`:'Message hidden by moderation');v.current=null;pull()}
   catch(e){setMsgs(o=>o.filter(m=>m.cid!==cid));if(e.data?.closed)setClosed(true);setErr(e.message||'Could not send')}};
@@ -43,20 +54,20 @@ export default function LiveChat({videoId,viewers,onJoin,ctl=true}){const ch='li
  return <div className={`lc-layer ${ctl?'lc-ctl':''} ${open?'lc-open':''}`} data-open={open?'1':'0'}>
   {/* ephemeral bubbles (hidden-chat state) */}
   <div className="lc-bubbles" aria-live="polite" aria-label="New live chat messages">{!open&&bubbles.map(({k,m})=><button type="button" key={k} onClick={show} className="lc-bubble">
-   <Avatar src={m.av} name={m.name} s={28}/><span className="min-w-0 text-left"><span className="lc-bname" style={{color:`hsl(${nameHue(m.uid)} 85% 78%)`}}>{nameOf(m,p.uid)}</span><span className="lc-btext"><Rich t={m.text}/></span></span></button>)}</div>
+   <Avatar src={m.av} name={m.name} s={28}/><span className="min-w-0 text-left">{nameEl(m,p.uid,'lc-bname',`hsl(${nameHue(m.uid)} 85% 78%)`)}<span className="lc-btext"><Rich t={m.text}/></span></span></button>)}</div>
   <div className="lc-floats" aria-hidden="true">{floats.map(f=><span key={f.k} className="lc-float" style={{right:f.x+'%'}}>{f.e}</span>)}</div>
   {/* FAB */}
   {!open&&<button type="button" onClick={show} className="lc-fab" aria-label={unread?`Open live chat, ${unread} new message${unread===1?'':'s'}`:'Open live chat'} title="Live chat">
    {pulse>0&&<span key={pulse} className="lc-pulse" aria-hidden="true"/>}<MessageCircleMore className="w-[22px] h-[22px]" strokeWidth={1.9}/>{unread>0&&<span key={ub} className="lc-fab-badge" aria-hidden="true">{ub}</span>}</button>}
   {/* panel */}
-  {open&&<section className="live-chat lc-panel" aria-label="Live chat" onPointerDown={bump} onWheel={bump} onKeyDown={bump}>
+  {open&&<section className="live-chat lc-panel" aria-label="Live chat" onPointerDown={bump} onKeyDown={bump}>
    <header className="lc-head">
     <span className="lc-title"><span className="lc-dot"/>Live chat</span><Watching n={viewers} className="text-[11.5px] text-white/60"/>
     <button type="button" onClick={hide} aria-label="Hide chat" title="Hide chat" className="lc-hide lc-icon ml-auto"><X className="w-[18px] h-[18px]" strokeWidth={2.2}/></button></header>
-   <div ref={box} onScroll={e=>{const b=e.currentTarget;stick.current=b.scrollHeight-b.scrollTop-b.clientHeight<60;bump()}} className="lc-list noscroll" role="log" aria-live="polite">
-    {!msgs.length&&<div className="lc-empty"><div className="text-[26px]">🙌</div><div className="mt-1 text-[13.5px] font-semibold">Welcome to the live chat</div><div className="mt-0.5 text-[12px] text-white/55">Say hello, share a prayer point or tap a reaction.</div></div>}
-    {msgs.map(m=>{const e=EMOJI_ONLY.test(m.text||'');return <div key={m.id} className={`lc-msg ${m.pending?'opacity-60':''}`}><Avatar src={m.av} name={m.name} s={24}/>
-     <div className="min-w-0"><span className="lc-name" style={{color:m.bot?'#ffb000':`hsl(${nameHue(m.uid)} 80% 76%)`}}>{nameOf(m,p.uid)}</span>{m.hidden?<i className="text-white/45">hidden ({m.why})</i>:<span className={e?'lc-emo':'lc-text'}><Rich t={m.text}/></span>}</div></div>})}
+   <div ref={box} onScroll={e=>{const b=e.currentTarget;stick.current=b.scrollHeight-b.scrollTop-b.clientHeight<60;bump()}} onWheel={wheel} data-scroll="" className="lc-list noscroll" role="log" aria-live="polite">
+    {!all.length&&<div className="lc-empty"><div className="text-[26px]">🙌</div><div className="mt-1 text-[13.5px] font-semibold">Welcome to the live chat</div><div className="mt-0.5 text-[12px] text-white/55">Say hello, share a prayer point or tap a reaction.</div></div>}
+    {all.map(m=>{const e=EMOJI_ONLY.test(m.text||'');return <div key={m.id} className={`lc-msg ${m.pending?'opacity-60':''} ${m.yt?'lc-msg-yt':''}`}><Avatar src={m.av} name={m.name} s={24}/>
+     <div className="min-w-0">{nameEl(m,p.uid,'lc-name',m.bot?'#ffb000':`hsl(${nameHue(m.uid)} 80% 76%)`)}{m.hidden?<i className="text-white/45">hidden ({m.why})</i>:<span className={e?'lc-emo':'lc-text'}><Rich t={m.text}/></span>}</div></div>})}
    </div>
    <footer className="lc-foot">
     {closed?<div className="text-center text-[12px] text-white/55 py-2">The stream has ended — chat is closed.</div>:!can?<button type="button" onClick={onJoin} className="lc-join">{p.st==='pending'?'Waiting for approval to chat':'Join Brethren to chat'}</button>:<>
