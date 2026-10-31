@@ -24,6 +24,7 @@ export default function LiveChat({videoId,viewers,onJoin,ctl=true}){const ch='li
  const setOpen=o=>{openR.current=o;setOpen0(o);if(o){setUnread(0);setBubbles([])}};
  const bump=useCallback(()=>{clearTimeout(idle.current);idle.current=setTimeout(()=>{if(!focus.current&&!textR.current.trim()){openR.current=false;setOpen0(false)}else bump()},IDLE)},[]);
  useEffect(()=>()=>clearTimeout(idle.current),[]);
+ useEffect(()=>{const f=()=>{setOpen(true);bump()};addEventListener('cw-chat-open',f);return()=>removeEventListener('cw-chat-open',f)},[bump]);
  const float=useCallback(e=>{const k=Math.random().toString(36).slice(2);setFloats(f=>[...f.slice(-10),{k,e,x:Math.random()*60}]);setTimeout(()=>setFloats(f=>f.filter(x=>x.k!==k)),2700)},[]);
  const bubble=useCallback(m=>{const k=m.id;setBubbles(b=>[...b.filter(x=>x.k!==k),{k,m}].slice(-MAXB));setTimeout(()=>setBubbles(b=>b.filter(x=>x.k!==k)),BUBBLE)},[]);
  const pull=useCallback(async()=>{try{const r=await api('state',{ch,v:v.current});if(r.same)return;v.current=r.v;const list=(r.messages||[]).filter(m=>!m.hidden||m.uid===p.uid);
@@ -43,10 +44,20 @@ export default function LiveChat({videoId,viewers,onJoin,ctl=true}){const ch='li
  // wheel fallback: some Chromium builds don't wheel-scroll this list inside the locked player layer — nudge it manually if native scroll didn't move
  const wheel=e=>{bump();const b=e.currentTarget,st=b.scrollTop,d=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?b.clientHeight:1);setTimeout(()=>{if(b.scrollTop===st)b.scrollTop=st+d},60)};
  const send=async t=>{t=String(t||'').trim();if(!t)return;setErr('');bump();const cid=rid();const mine={id:'p'+cid,cid,uid:p.uid,name:p.name,av:p.av,text:t,ts:Date.now(),pending:true};stick.current=true;setMsgs(o=>[...o,mine]);if(EMOJI_ONLY.test(t))float(t.slice(0,8));
-  try{const r=await api('send',{body:{ch,text:t,cid}});if(r.mod)setErr(r.message?.why?`Hidden: ${r.message.why}`:'Message hidden by moderation');v.current=null;pull()}
+  try{const mir=ytp.connected&&ytp.on;const r=await api('send',{body:{ch,text:t,cid,...(mir?{yt:'1'}:{})}});if(r.mod)setErr(r.message?.why?`Hidden: ${r.message.why}`:'Message hidden by moderation');
+   if(mir&&r.yt&&r.yt!=='ok')ytSay(r.yt==='quota'?'Sent in the app only — YouTube’s daily posting limit is reached.':r.yt==='slow'?'Sent in the app only — posting to YouTube too fast.':r.yt==='off'?'Sent in the app only — reconnect YouTube to post there.':'Sent in the app only — YouTube didn’t accept it.');if(r.yt==='off')ytRefresh();v.current=null;pull()}
   catch(e){setMsgs(o=>o.filter(m=>m.cid!==cid));if(e.data?.closed)setClosed(true);setErr(e.message||'Could not send')}};
  const submit=e=>{e.preventDefault();const t=text;setText('');send(t)};
  const can=p.joined&&p.name&&p.st!=='pending'&&p.st!=='banned';
+ // v34: optional Connect YouTube (mirror my messages to the YouTube live chat). Hidden unless the server has OAuth set up.
+ const [ytp,setYtp]=useState({enabled:false,connected:false,name:null,on:localStorage.getItem('cw-yt-mirror')!=='0'});const [ytNote,setYtNote]=useState('');const ytT=useRef();
+ const ytSay=m=>{setYtNote(m);clearTimeout(ytT.current);ytT.current=setTimeout(()=>setYtNote(''),6000)};
+ const ytRefresh=useCallback(async()=>{try{const i=await fetch('/api/chat?a=info',{cache:'no-store'}).then(r=>r.json());if(!i.ytpost){setYtp(x=>({...x,enabled:false}));return}const st=await api('ytstat',{body:{}});setYtp(x=>({...x,enabled:!!st.enabled,connected:!!st.connected,name:st.name}))}catch(e){}},[]);
+ useEffect(()=>{if(open&&can)ytRefresh()},[open,can,ytRefresh]);
+ useEffect(()=>{const f=e=>{if(e.origin===location.origin&&e.data?.cw==='ytc'){ytRefresh();if(e.data.s!=='ok')ytSay(e.data.s==='denied'?'YouTube connection was cancelled.':e.data.s==='nochannel'?'That Google account has no YouTube channel.':'Couldn’t connect YouTube — try again.')}};addEventListener('message',f);return()=>{removeEventListener('message',f);clearTimeout(ytT.current)}},[ytRefresh]);
+ const ytConnect=async()=>{bump();try{const r=await api('ytstart',{body:{}});const w=window.open(r.url,'cwyt','popup,width=520,height=700');if(!w)location.href=r.url}catch(e){ytSay(e.message||'Couldn’t start YouTube sign-in')}};
+ const ytOff=async()=>{bump();try{await api('ytoff',{body:{}});setYtp(x=>({...x,connected:false,name:null}));ytSay('YouTube disconnected.')}catch(e){ytSay(e.message)}};
+ const ytToggle=()=>{bump();setYtp(x=>{const on=!x.on;try{localStorage.setItem('cw-yt-mirror',on?'1':'0')}catch(e){}return {...x,on}})};
  const show=()=>{setOpen(true);bump();setTimeout(()=>{if(can&&matchMedia('(pointer:fine)').matches)inp.current?.focus({preventScroll:true})},60)};
  const hide=()=>{clearTimeout(idle.current);inp.current?.blur();setOpen(false)};
  useEffect(()=>{if(!open)return;const k=e=>{if(e.key==='Escape')hide()};addEventListener('keydown',k);return()=>removeEventListener('keydown',k)},[open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -64,11 +75,14 @@ export default function LiveChat({videoId,viewers,onJoin,ctl=true}){const ch='li
    <header className="lc-head">
     <span className="lc-title"><span className="lc-dot"/>Live chat</span><Watching n={viewers} className="text-[11.5px] text-white/60"/>
     <button type="button" onClick={hide} aria-label="Hide chat" title="Hide chat" className="lc-hide lc-icon ml-auto"><X className="w-[18px] h-[18px]" strokeWidth={2.2}/></button></header>
+   {can&&ytp.enabled&&<div className="lc-ytbar">{ytp.connected?<><button type="button" role="switch" aria-checked={ytp.on} onClick={ytToggle} className={`lc-switch ${ytp.on?'on':''}`} aria-label="Also post my messages on YouTube"><i/></button><span className="min-w-0 truncate"><YTI/>{ytp.on?<>Posting on YouTube as <b>{ytp.name}</b></>:'YouTube posting paused'}</span><button type="button" className="lc-ytlink" onClick={ytOff}>Disconnect</button></>
+    :<><span className="min-w-0 truncate"><YTI/>Also show your messages on YouTube</span><button type="button" className="lc-ytlink" onClick={ytConnect}>Connect</button></>}</div>}
    <div ref={box} onScroll={e=>{const b=e.currentTarget;stick.current=b.scrollHeight-b.scrollTop-b.clientHeight<60;bump()}} onWheel={wheel} data-scroll="" className="lc-list noscroll" role="log" aria-live="polite">
     {!all.length&&<div className="lc-empty"><div className="text-[26px]">🙌</div><div className="mt-1 text-[13.5px] font-semibold">Welcome to the live chat</div><div className="mt-0.5 text-[12px] text-white/55">Say hello, share a prayer point or tap a reaction.</div></div>}
     {all.map(m=>{const e=EMOJI_ONLY.test(m.text||'');return <div key={m.id} className={`lc-msg ${m.pending?'opacity-60':''} ${m.yt?'lc-msg-yt':''}`}><Avatar src={m.av} name={m.name} s={24}/>
      <div className="min-w-0">{nameEl(m,p.uid,'lc-name',m.bot?'#ffb000':`hsl(${nameHue(m.uid)} 80% 76%)`)}{m.hidden?<i className="text-white/45">hidden ({m.why})</i>:<span className={e?'lc-emo':'lc-text'}><Rich t={m.text}/></span>}</div></div>})}
    </div>
+   {ytNote&&<div className="lc-ytnote" role="status">{ytNote}</div>}
    <footer className="lc-foot">
     {closed?<div className="text-center text-[12px] text-white/55 py-2">The stream has ended — chat is closed.</div>:!can?<button type="button" onClick={onJoin} className="lc-join">{p.st==='pending'?'Waiting for approval to chat':'Join Brethren to chat'}</button>:<>
     <div className="lc-quick" role="group" aria-label="Quick reactions">{QUICK.map(e=><button key={e} type="button" onClick={()=>send(e)} aria-label={`React ${e}`} className="lc-react">{e}</button>)}</div>

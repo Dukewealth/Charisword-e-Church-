@@ -19,3 +19,6 @@ async function load(){const key=process.env.YOUTUBE_API_KEY;let err;
 export async function fetchVideos(){if(vc&&Date.now()-vat<VTTL)return vc;
  if(!vpend)vpend=load().then(v=>{vc=v;vat=Date.now();return v}).finally(()=>{vpend=null});
  try{return await vpend}catch(e){if(vc)return vc;throw e}}
+
+// Legacy URL: /api/feed used to crash (no handler). Send it to /api/videos.
+export default function handler(req,res){res.statusCode=308;res.setHeader('Location','/api/videos');res.end()}

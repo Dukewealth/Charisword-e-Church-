@@ -1,5 +1,5 @@
 import {checkName} from '../src/name.js';import {createHash,timingSafeEqual} from 'node:crypto';import {makeDm} from './_dm.js';import {J,readImg,storeImg,dropImg,replyOf,canEdit,canDelete,gone,toggleReact,searchKey,ytPreview,CID} from './_chatx.js';import {makeStatus} from './_status.js';import {readVoice,storeVoice,dropVoice} from './_voice.js';import {makeCall,iceServers,turnMode} from './_call.js';
-import {run,one,configured,kind} from './chatstore.js';import {fetchChannel,CATS} from './channelcore.js';import {fetchLive} from './livecore.js';import {ytChat} from './_ytchat.js';
+import {run,one,configured,kind} from './chatstore.js';import {fetchChannel,CATS} from './channelcore.js';import {fetchLive} from './livecore.js';import {ytPostEnabled,ytStatus,ytStart,ytDisconnect,ytMirror} from './_ytpost.js';import {votes,vote,comments,comment,uncomment} from './_engage.js';import {ytChat} from './_ytchat.js';
 import {channels,READONLY,archived} from './_channels.js';
 // v29: channel list lives in _channels.js (env-overridable). Archived channels keep their KV data but are hidden + closed.
 export const CHANNELS=channels();
@@ -99,6 +99,7 @@ export async function send(u,b,ip){const ch=String(b.ch||'');if(!okCh(ch))throw 
  const m={id:id(),uid:u.uid,name:u.name,av:u.av,text:reason?'':text,ts:Date.now(),reply,r:{},...(img?{img}:{}),...(au?{au}:{}),...(cid?{cid}:{}),...(reason?{hidden:true,why:reason,flag:true,orig:text||'[photo]'}:{})};
   await put(ch,m);
  if(reason)return {message:m,mod:await strike(u,reason,ch)};
+ if(lvc&&b.yt==='1'&&text&&!text.startsWith('/')){const y=await ytMirror(u.uid,ch.slice(5),text);if(y==='ok')await run([['RPUSH','ytmir:'+ch,JSON.stringify({t:text.slice(0,200),ts:m.ts})],['LTRIM','ytmir:'+ch,-100,-1],['EXPIRE','ytmir:'+ch,21600]]);return {message:m,yt:y}}
  const cmd=!text?null:text.startsWith('/')?text.split(/\s/)[0]:lvc?null:faq(text);if(cmd){const a=await answer(cmd,u,ch);if(a)await botSay(ch,a,{reply:{id:m.id,name:u.name,text:text.slice(0,120)}});else if(text.startsWith('/'))await botSay(ch,`I don't know ${cmd}. Type /help.`)}
  return {message:m}}
 const chOf=b=>{const ch=String(b.ch||'');if(!okCh(ch))throw badCh(ch);return ch};
@@ -120,11 +121,16 @@ async function auth(uid,k){if(typeof k!=='string'||!KEY.test(k))throw err(401,'P
 const dm=makeDm({err,limit,getUser,BAD,LINK,OKLINK,clean});const call=makeCall({err,limit,getUser,blocked:dm.blocked,dmCall:dm.call});export const status=makeStatus({err,limit,BAD,LINK,OKLINK,clean});
 const needOk=async u=>{const r=await getUser(u.uid);if(r?.st!=='ok')throw err(403,r?.st==='pending'?'Direct messages open once your join request is approved':'Please join the community first',{pending:r?.st==='pending'});if(await one('GET','ban:'+u.uid))throw err(403,'You have been removed from the Brethren community',{banned:true})};
 export async function handle(method,q,body,ip){if(!configured())throw err(503,'Chat server is not set up yet',{configured:false});
- const a=q.a;if(a==='info')return {configured:true,store:kind(),channels:CHANNELS,ro:[...RO],pinned:PINNED,approval:await needApproval(),turn:!!turnMode()};
+ const a=q.a;if(a==='info')return {configured:true,store:kind(),channels:CHANNELS,ro:[...RO],pinned:PINNED,approval:await needApproval(),turn:!!turnMode(),ytpost:ytPostEnabled()};
  if(typeof a!=='string')throw err(400,'bad action');
  if(a==='online'){if(await limit('rlo:'+ip,30,10))throw err(429,'Slow down');return online()}
  if(a==='state'||a==='older'){if(typeof q.ch!=='string'||q.ch.length>40)throw err(400,'bad channel');if(await limit('rlq:'+ip,400,10))throw err(429,'Slow down')}
- if(a==='yt'){const ch=String(q.ch||'');if(!LIVECH.test(ch))throw badCh(ch);if(await limit('rlyt:'+ip,120,10))throw err(429,'Slow down');const l=await fetchLive().catch(()=>null);if(!l?.live||'live-'+l.videoId!==ch)return {items:[],live:false};const r=await ytChat(ch.slice(5));return {items:r.items||[],src:r.src}}
+ if(a==='yt'){const ch=String(q.ch||'');if(!LIVECH.test(ch))throw badCh(ch);if(await limit('rlyt:'+ip,120,10))throw err(429,'Slow down');const l=await fetchLive().catch(()=>null);if(!l?.live||'live-'+l.videoId!==ch)return {items:[],live:false};const r=await ytChat(ch.slice(5));const mir=((await one('LRANGE','ytmir:'+ch,-100,-1))||[]).map(x=>{try{return JSON.parse(x)}catch{return null}}).filter(Boolean);const norm=t=>String(t||'').replace(/\s+/g,' ').trim().toLowerCase();return {items:(r.items||[]).filter(i=>!mir.some(x=>norm(x.t)===norm(i.text)&&Math.abs((i.ts||0)-x.ts)<300000)),src:r.src}}
+ // v34: likes/dislikes + comments (YouTube-style action row)
+ if(a==='rx'){if(await limit('rlrx:'+ip,240,10))throw err(429,'Slow down');return votes(String(q.v||''),String(q.d||''))}
+ if(a==='cmts'){if(await limit('rlcq:'+ip,120,10))throw err(429,'Slow down');return comments(String(q.v||''))}
+ if(a==='vote'){if(method!=='POST')throw err(405,'POST required');if(!body||typeof body!=='object')throw err(400,'bad body');const uid=String(body.uid||'');if(!/^[a-z0-9]{8,32}$/.test(uid))throw err(400,'bad uid');
+  if(await limit('rlvote:'+ip,60,60)||await limit('rlvu:'+uid,30,60))throw err(429,'Slow down');await auth(uid,body.k);return vote(String(body.v||''),uid,String(body.s??''))}
  if(a==='state')return state(q.ch,q.v);if(a==='older')return older(q.ch,q.before);
  if(a==='search'){if(typeof q.ch!=='string'||!IDS.has(q.ch)||typeof q.q!=='string')throw err(400,'bad search');if(await limit('rlsq:'+ip,30,60))throw err(429,'Slow down');return {results:await searchKey('c:'+q.ch,q.q)}}
  if(a==='lp'){if(await limit('rllp:'+ip,60,60))throw err(429,'Slow down');const p=await ytPreview(String(q.v||''));if(!p)throw err(400,'bad link');return p}
@@ -132,6 +138,9 @@ export async function handle(method,q,body,ip){if(!configured())throw err(503,'C
  const big=['send','dmsend','stpost'].includes(a);if(!big&&body.img!=null)throw err(400,'bad img');if(!['send','dmsend'].includes(a)&&body.au!=null)throw err(400,'bad au');const sig=['callstart','callans','callice'].includes(a);
  if(JSON.stringify(body).length>(big?(body.au?1460000:460000):sig?48000:4000))throw err(413,'payload too large');const u=checkUser(body);
  if(await limit('rlpost:'+ip,240,10))throw err(429,'Slow down');await auth(u.uid,body.k);
+ if(a==='ytstat')return ytStatus(u.uid);if(a==='ytstart'){await needOk(u);if(await limit('rlyto:'+u.uid,10,600))throw err(429,'Slow down');return ytStart(u.uid)}if(a==='ytoff')return ytDisconnect(u.uid);
+ if(a==='cmpost'){await needOk(u);await mutedCheck(u);if(await one('GET','ban:'+u.uid))throw err(403,'You have been removed from the Brethren community');if(await limit('rlcm:'+u.uid,6,60)||await limit('rlcmip:'+ip,20,60))throw err(429,'Slow down — try again in a minute');return comment(u,String(body.v||''),body.text,body.re,{BAD,LINK,OKLINK})}
+ if(a==='cmdel'){await needOk(u);return uncomment(u,String(body.v||''),String(body.id||''),false)}
  if(a==='hb')return heartbeat(u);if(a==='join')return join(u,ip);if(a==='send')return send(u,body,ip);if(a==='react')return react(u,body,ip);
  if(a==='edit'){await needOk(u);return edit(u,body)}if(a==='unsend'){await needOk(u);return unsend(u,body)}if(a==='typing'){await needOk(u);return body.peer?dm.typing(u,body):typing(u,body)}
  if(a==='dmreact'){await needOk(u);return dm.react(u,body,ip)}if(a==='dmedit'){await needOk(u);await mutedCheck(u);return dm.edit(u,body)}if(a==='dmunsend'){await needOk(u);return dm.unsend(u,body)}
