@@ -496,10 +496,6 @@ html.cw-lite .br-theme .wa-head{background:var(--br-bg2)!important}html.cw-lite 
 .cine-box{box-shadow:0 0 0 2px #ff6a00,0 0 18px rgba(255,106,0,.22);border-radius:2px;animation:cine-in .42s var(--ease-out) backwards}
 @keyframes cine-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 .curtain[data-mode=overlay] .lv-stage{animation:cine-bg .3s var(--ease-std) both}@keyframes cine-bg{from{background:rgba(0,0,0,0)}to{background:#000}}
-.fs-topglow{height:120px;background:radial-gradient(ellipse 34% 100% at 50% 0,rgba(0,0,0,.55),rgba(0,0,0,0) 100%);opacity:0;transition:opacity var(--d-slow) var(--ease-std)}
-.fs-topglow.on{opacity:1}
-.fs-topc{z-index:6;transform:translate(-50%,-8px);opacity:0;pointer-events:none;transition:opacity var(--d-slow) var(--ease-std),transform var(--d-slow) var(--ease-spring)}
-.fs-topc.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .fs-chip{display:inline-flex;align-items:center;border-radius:999px;font-size:12.5px;font-weight:600;color:#fff;white-space:nowrap;
  background:rgba(18,18,20,.5);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(255,255,255,.1),0 6px 18px -8px rgba(0,0,0,.6);transition:background-color var(--d-fast),transform var(--d-fast) var(--ease-spring)}
@@ -507,7 +503,7 @@ button.fs-chip:hover{background:rgba(40,40,44,.65)}button.fs-chip:active{transfo
 .fs-chip.fs-live{letter-spacing:.04em;font-weight:700}
 html.cw-lite .fs-chip{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(18,18,20,.82)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.fs-chip{background:rgba(18,18,20,.82)}}
-@media (prefers-reduced-motion:reduce){.cine-box,.curtain[data-mode=overlay] .lv-stage{animation:none}.fs-topc{transition:opacity .01s}.fs-topc,.fs-topc.on{transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.cine-box,.curtain[data-mode=overlay] .lv-stage{animation:none}}
 
 /* ===== v34 Phase 2: app-wide polish — Charisword identity (orange on black), tasteful glass, type scale, motion ===== */
 :root{--cw-glass:rgba(28,29,33,.62);--cw-glass-2:rgba(38,39,44,.55);--cw-hair:rgba(255,255,255,.07);--cw-hair-2:rgba(255,255,255,.12)}
@@ -544,3 +540,90 @@ html.cw-lite .fs-chip{-webkit-backdrop-filter:none;backdrop-filter:none;backgrou
 html.cw-lite .cw-search,html.cw-lite .cw-tabbar{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}html.cw-lite .cw-tabbar{background:#121316!important}
 @media (prefers-reduced-motion:reduce){.below-hero,.movies-page,.podcast-page,.settings-page,.watchlist-page,.adm-main{animation:none}.svc,.svc:hover,.card,.card:hover,.card img,.card:hover img{transform:none!important;transition:none!important}}
 .adm-stat::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,#ff6a00,#ffb347 60%,transparent);opacity:.85}
+
+/* ===== v35 (1.25.0): FINAL fullscreen — screen-edge hairline frame, corner glass controls, right action rail =====
+   Landscape/desktop ('over' mode): the frame is a 1.5px orange gradient hairline around the whole screen with rounded corners;
+   the picture is the largest 16:9 contain box inside it (both broadcast logos always fully visible). Portrait ('top') is unchanged. */
+.ar-rl{display:none}
+.cine-frame{position:absolute;inset:0;z-index:3;pointer-events:none;--cf-w:1.5px;--cf-r:14px;border-radius:var(--cf-r);
+ box-shadow:0 0 0 48px #000,inset 0 0 22px rgba(255,106,0,.13);animation:cf-in .5s var(--ease-out) backwards}
+.cine-frame::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--cf-w);
+ background:linear-gradient(135deg,#ffb000 0%,#ff7a00 22%,#ff6a00 50%,#ff7a00 78%,#ffb000 100%);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+ filter:drop-shadow(0 0 5px rgba(255,106,0,.55))}
+@supports not ((mask-composite:exclude) or (-webkit-mask-composite:xor)){.cine-frame::before{background:none;border:var(--cf-w) solid #ff6a00;padding:0}}
+@media (pointer:coarse){.cine-frame{--cf-r:20px}}
+@media (max-resolution:1.4dppx){.cine-frame{--cf-w:2px}}
+html[data-cine=top] .cine-frame{display:none}
+html[data-cine=over] .cine-box{box-shadow:none;border-radius:0}
+html[data-cine=over] .cine-poster{box-shadow:none}
+@keyframes cf-in{from{opacity:0}to{opacity:1}}
+/* corner controls: back = glass circle top-left, LIVE + viewers = glass pill top-right; both auto-hide with the controls */
+.fs-corner{position:absolute;z-index:6;top:calc(14px + env(safe-area-inset-top));opacity:0;pointer-events:none;
+ transition:opacity var(--d-slow) var(--ease-std),transform var(--d-slow) var(--ease-spring)}
+.fs-tl{left:calc(14px + env(safe-area-inset-left));transform:translate(-6px,-6px)}
+.fs-tr{right:calc(14px + env(safe-area-inset-right));transform:translate(6px,-6px)}
+.fs-corner.on{opacity:1;transform:none;pointer-events:auto}
+.fs-circ{width:40px;height:40px;border-radius:999px;display:grid;place-items:center;color:#fff;
+ background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04)),rgba(18,18,22,.42);
+ -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
+ box-shadow:inset 0 0 0 .5px rgba(255,255,255,.24),inset 0 1px 0 rgba(255,255,255,.14),0 6px 18px rgba(0,0,0,.3);
+ transition:transform var(--d-fast) var(--ease-spring),background var(--d-fast) var(--ease-std)}
+.fs-circ svg{margin-left:-2px}
+.fs-circ:hover{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08)),rgba(30,30,34,.55);transform:scale(1.06)}
+.fs-circ:active{transform:scale(.92)}
+.fs-circ:focus-visible{outline:2px solid #ff8a1a;outline-offset:2px}
+.fs-tr .fs-chip{font-size:12.5px}
+.fs-dot{position:relative;width:7px;height:7px;border-radius:999px;background:#ff3b30;box-shadow:0 0 8px rgba(255,59,48,.8)}
+.fs-dot::after{content:"";position:absolute;inset:-3px;border-radius:inherit;border:1.5px solid rgba(255,59,48,.6);animation:fs-ping 1.6s var(--ease-out) infinite}
+@keyframes fs-ping{from{transform:scale(.6);opacity:1}to{transform:scale(1.7);opacity:0}}
+.fs-sep{width:1px;height:14px;background:rgba(255,255,255,.25)}
+/* right action rail */
+.fs-actions.rail{left:auto;right:calc(10px + env(safe-area-inset-right));width:56px;padding:0;display:block;
+ transition:opacity var(--d-slow) var(--ease-std),transform var(--d-slow) var(--ease-spring)}
+.fs-actions.rail.off{opacity:0;transform:translateX(10px);pointer-events:none}
+.fs-actions.rail .ar{flex-direction:column;align-items:center;gap:8px;overflow:visible;padding:0;position:relative}
+.fs-actions.rail .ar-seg{flex-direction:column;align-items:center;gap:8px;height:auto;background:none;overflow:visible;border-radius:0}
+.fs-actions.rail .ar-div{display:none}
+.fs-actions.rail .ar-seg button,.fs-actions.rail .ar-pill{flex-direction:column;align-items:center;gap:3px;width:56px;height:auto;padding:0!important;background:none;
+ line-height:13px;font-size:11px;font-weight:600;letter-spacing:.01em;color:rgba(255,255,255,.94);text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.fs-actions.rail .ar-seg button>span,.fs-actions.rail .ar-pill>span{display:inline!important;max-width:56px;overflow:hidden;text-overflow:ellipsis}
+.fs-actions.rail .ar-seg svg,.fs-actions.rail .ar-pill svg{box-sizing:border-box;width:44px;height:44px;padding:11px;border-radius:999px;
+ background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04)),rgba(18,18,22,.42);
+ -webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%);
+ box-shadow:inset 0 0 0 .5px rgba(255,255,255,.24),0 6px 18px rgba(0,0,0,.28);transition:transform var(--d-fast) var(--ease-spring),background var(--d-fast) var(--ease-std)}
+.fs-actions.rail button:hover svg{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.08)),rgba(30,30,34,.55);transform:scale(1.06)}
+.fs-actions.rail button:active svg{transform:scale(.9)}
+.fs-actions.rail .ar-on svg{color:#1a0d00;background:linear-gradient(135deg,#ff6a00,#ffa31a);box-shadow:0 6px 18px rgba(255,106,0,.4)}
+.fs-actions.rail .ar-seg button:focus-visible,.fs-actions.rail .ar-pill:focus-visible{outline:none}
+.fs-actions.rail button:focus-visible svg{outline:2px solid #ff8a1a;outline-offset:2px}
+.fs-actions.rail.live .ar-pill[aria-label="Open live chat"]{display:none} /* live: the chat FAB below the rail is the Chat button */
+.fs-actions.rail .ar-note{position:absolute;right:calc(100% + 10px);top:50%;padding:6px 10px;border-radius:999px;background:rgba(18,18,22,.78);font-size:12px;transform:translate(4px,-50%)}
+.fs-actions.rail .ar-note.on{transform:translate(0,-50%)}
+.fs-actions.rail .ar-note:empty{display:none}
+.fs-actions.rail.cmp .ar,.fs-actions.rail.cmp .ar-seg{gap:8px}
+.fs-actions.rail.cmp .ar-seg svg,.fs-actions.rail.cmp .ar-pill svg{width:40px;height:40px;padding:10px}
+.fs-actions.rail.cmp .ar-seg button>span,.fs-actions.rail.cmp .ar-pill>span{display:none!important}
+.fs-actions.rail:not(.off) .ar-seg button,.fs-actions.rail:not(.off) .ar-pill{animation:rail-in .38s var(--ease-spring) backwards}
+.fs-actions.rail:not(.off) .ar-seg button+button{animation-delay:.04s}.fs-actions.rail:not(.off) .ar-pill{animation-delay:.08s}.fs-actions.rail:not(.off) .ar-pill:last-of-type{animation-delay:.12s}
+@keyframes rail-in{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:none}}
+/* chat FAB = the rail's Chat item (same column, same glass); sits just above the bar at the picture's bottom */
+html[data-cine=over] .lc-layer{--lc-b:calc(14px + var(--cine-gb,0px) + env(safe-area-inset-bottom))}
+html[data-cine=over] .lc-fab{width:48px;height:48px}
+html[data-cine=over] .lc-layer.lc-ctl{--lc-b:calc(64px + var(--cine-gb,0px) + env(safe-area-inset-bottom))}
+html.cw-lite .fs-circ,html.cw-lite .fs-actions.rail svg{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(18,18,22,.82)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.fs-circ,.fs-actions.rail svg{background:rgba(18,18,22,.82)}}
+@media (prefers-reduced-motion:reduce){.cine-frame,.fs-actions.rail .ar-seg button,.fs-actions.rail .ar-pill{animation:none!important}.fs-dot::after{display:none}.fs-corner,.fs-actions.rail{transition:opacity .01s}.fs-tl,.fs-tr,.fs-actions.rail.off{transform:none}}
+/* v35 Netflix-style entry: the player is full size from the first frame — a quick fade, no slide or scale-up (no half-screen state) */
+.curtain[data-mode=overlay]{transition:opacity .24s var(--ease-out)}
+.curtain[data-mode=overlay].curtain-up{transform:none;opacity:0}
+.cine-box{animation:cf-in .32s var(--ease-out) backwards}
+html[data-cine=over] .curtain[data-mode=overlay],html[data-cine=over].cw-immersive .curtain[data-mode=overlay]{padding:0!important;box-shadow:none;background:#000}
+html[data-cine=over] .curtain[data-mode=overlay] .frame-inner,html[data-cine=over].cw-immersive .curtain[data-mode=overlay] .frame-inner{border-radius:0!important;box-shadow:none}
+/* top-centre title (Netflix): between the two corner logo zones, clean type, soft local scrim, auto-hides */
+.fs-ttl{position:absolute;z-index:5;left:50%;top:calc(14px + env(safe-area-inset-top));max-width:min(calc(var(--cine-w,100vw) * .46),620px);height:40px;line-height:40px;padding:0 18px;
+ transform:translate(-50%,-6px);opacity:0;pointer-events:none;font-size:15px;font-weight:600;letter-spacing:-.01em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ text-shadow:0 1px 8px rgba(0,0,0,.65);background:radial-gradient(closest-side,rgba(0,0,0,.42),rgba(0,0,0,0));transition:opacity var(--d-slow) var(--ease-std),transform var(--d-slow) var(--ease-spring)}
+.fs-ttl.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:900px){.fs-ttl{font-size:13.5px;max-width:calc(var(--cine-w,100vw) * .44)}}
+@media (prefers-reduced-motion:reduce){.fs-ttl,.fs-ttl.on{transform:translate(-50%,0);transition:opacity .01s}}

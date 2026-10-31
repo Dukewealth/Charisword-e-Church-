@@ -7,6 +7,7 @@ export function coverSize(cw,ch,scale=1,fit='cover'){if(!cw||!ch)return null;let
 // is willing to pick 1080p even on small screens. Pointer input still maps through the transform.
 // cap (Data Saver): lay the player out at most `cap` CSS px wide and scale it up visually. YouTube's adaptive player picks
 // its resolution from the iframe's layout size, so this keeps streams around 480p without breaking adaptive streaming.
+// v35: in 'over' mode the thin orange frame is a screen-edge hairline (.cine-frame in Landing); the picture is the largest contain box inside it.
 // safe (v34.1 fullscreen): {T}. Contain only. The picture is always the LARGEST contain box (thin frame hugs its edges).
 // mode 'top' = portrait with a natural letterbox band >= T px above the picture (chrome lives there); 'over' = no band, so the
 // chrome overlays the picture top-centre and auto-hides, never the corner logos. The mode and picture rect are published as
@@ -17,7 +18,7 @@ export default function Cover({fit='cover',scale=1,anchorY=.5,className='',style
  useLayoutEffect(()=>{const p=r.current?.parentElement;if(!p)return;const f=()=>{const b=p.getBoundingClientRect();const pw=p.clientWidth||b.width,ph=p.clientHeight||b.height;if(!(pw>8&&ph>8))return; // v34: a momentarily hidden/zero-size parent keeps the last box (no collapse → no layout shift)
    let n=coverSize(pw-2*inset,ph-2*inset,scale,fit);let mode='';if(n){n.top=Math.round((ph-n.h)*anchorY);n.left=Math.round((pw-n.w)/2);
    if(sT&&fit==='contain'){const sa=safeInsets();mode=ph>pw&&n.top>=sT+sa.t?'top':'over'; // v34.1: always the LARGEST contain box (no shrink, no reserved gutters); 'top' = a real letterbox band exists above the picture, else chrome overlays the picture top-centre (corners stay clear)
-    n.mode=mode;p.dataset.cine=mode;const H=document.documentElement;H.dataset.cine=mode;for(const e of [p,H]){e.style.setProperty('--cine-top',n.top+'px');e.style.setProperty('--cine-left',n.left+'px');e.style.setProperty('--cine-w',n.w+'px');e.style.setProperty('--cine-h',n.h+'px')}
+    n.mode=mode;p.dataset.cine=mode;const H=document.documentElement;H.dataset.cine=mode;for(const e of [p,H]){e.style.setProperty('--cine-top',n.top+'px');e.style.setProperty('--cine-left',n.left+'px');e.style.setProperty('--cine-w',n.w+'px');e.style.setProperty('--cine-h',n.h+'px');e.style.setProperty('--cine-gb',Math.max(0,ph-n.top-n.h)+'px')}
     const d={mode,top:n.top,left:n.left,w:n.w,h:n.h,pw,ph};window.__cwCine=d;window.dispatchEvent(new CustomEvent('cw-cine',{detail:d}))}}
   setS(o=>!n?o:o&&o.w===n.w&&o.h===n.h&&o.top===n.top&&o.left===n.left?o:n)};f();
   const o=new ResizeObserver(f);o.observe(p);addEventListener('orientationchange',f);return()=>{o.disconnect();removeEventListener('orientationchange',f);if(sT){delete document.documentElement.dataset.cine;window.__cwCine=null}}},[scale,anchorY,fit,inset,sT,sG]);

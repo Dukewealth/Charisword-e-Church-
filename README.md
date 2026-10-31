@@ -156,6 +156,15 @@ A refinement of the v29 Midnight design (not a redesign): same tabs (Chats | Cha
 - **Brethren uses the full height**: the site top bar (search, bell, chat, profile) is gone on /brethren at every width; your avatar in the Brethren header opens Settings, the sidebar still navigates.
 - **Locked screen** while the player is open (`src/scrolllock.js`): body scroll lock, `overscroll-behavior:none` (no pull-to-refresh), `touch-action:none` on the player, non-passive touchmove/wheel guard. Swipes and wheel no longer close the player — only the back/close button, system back, Esc, or exit-fullscreen. The live chat list (`[data-scroll]`) still scrolls on its own.
 
+## v35 (1.25.0) — FINAL fullscreen (Live + Movies)
+- **Screen-edge hairline frame**: in landscape/desktop fullscreen the orange frame is a 1.5px (2px on 1x screens) orange gradient hairline with a soft glow around the WHOLE screen, rounded corners (20px touch, 14px desktop). The picture is the largest 16:9 contain box inside it, so both broadcast logos are always fully visible; near-16:9 screens fill edge to edge, 16:10 tablets get thin bands top/bottom, wide phones thin bands at the sides.
+- **Back** is a glass circle in the top-left corner; **LIVE + viewer count** is a separate glass pill in the top-right corner. Both auto-hide with the controls (2.5s), leaving the logos clear.
+- **Action rail**: Like / Dislike / Comments / Share are a compact vertical glass rail at the right edge (icons in glass circles with counts/labels, staggered entrance), above the control bar and never in the top 24% of the picture. Live: the chat button sits at the bottom of the same column. The rail drops labels on very short screens.
+- **Netflix-style chrome**: the title sits top-centre between the two logo zones, the bottom bar has a soft gradient scrim, and everything appears on tap or mouse move and fades after 2.5s while playing.
+- **No half-size state**: the player opens at its final full size from the first frame (quick fade, no curtain slide or scale-up), keeps the existing true-fullscreen and landscape lock on touch devices, and closes with a quick fade.
+- Portrait is unchanged (frame on the picture edge, chrome in the letterbox band). Its entrance is now a fade too.
+- Tests: `v35.mjs` (1024x640, 844x390, 1440x900, 1920x1080, iPhone portrait); `cine.mjs` corner-logo checks.
+
 ## v34.2 (1.24.0) — Phase 2: app-wide polish (Home, Services, Movies, Grow, My List, Settings, Admin)
 - Type scale: section headings 16/17px with tight tracking (15px in Grow/Library), type floor (no text under 10px) across App, Grow/Podcast, Library, Settings and Admin; low-contrast greys lifted (/30–/40 → /50–/55).
 - Tasteful glass: frosted search pill with an orange focus ring, real glass mobile tab bar (content shows through), glass service tiles (the featured one gets an orange edge instead of a blurry scale), glass Settings cards and Admin stat tiles (orange top accent, 30px tabular numbers), Admin nav active state with orange edge.

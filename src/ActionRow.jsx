@@ -19,7 +19,7 @@ export default function ActionRow({vid,title='',live=false,onComment,className='
   <div className="ar-seg">
    <button type="button" className={`${st.mine===1?'ar-on':''} ${pop==='up'?'ar-pop':''}`} aria-pressed={st.mine===1} aria-label={`Like${st.l?` (${st.l})`:''}`} onClick={()=>cast(1)}><ThumbsUp fill={st.mine===1?'currentColor':'none'} strokeWidth={1.9}/><span className="tabular-nums">{st.ok&&st.l>0?fmtCount(st.l):'Like'}</span></button>
    <span className="ar-div" aria-hidden="true"/>
-   <button type="button" className={`${st.mine===-1?'ar-on':''} ${pop==='down'?'ar-pop':''}`} aria-pressed={st.mine===-1} aria-label="Dislike" title="Dislike" onClick={()=>cast(-1)}><ThumbsDown fill={st.mine===-1?'currentColor':'none'} strokeWidth={1.9}/></button>
+   <button type="button" className={`${st.mine===-1?'ar-on':''} ${pop==='down'?'ar-pop':''}`} aria-pressed={st.mine===-1} aria-label="Dislike" title="Dislike" onClick={()=>cast(-1)}><ThumbsDown fill={st.mine===-1?'currentColor':'none'} strokeWidth={1.9}/><span className="ar-rl">Dislike</span></button>
   </div>
   <button type="button" className="ar-pill" onClick={onComment} aria-label={live?'Open live chat':'Comments'}><MessageSquareText strokeWidth={1.9}/><span>{live?'Chat':st.c?fmtCount(st.c):'Comment'}</span></button>
   <button type="button" className="ar-pill" onClick={share} aria-label="Share"><Forward strokeWidth={1.9}/><span>Share</span></button>
