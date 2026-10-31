@@ -56,6 +56,10 @@ export function checkUser(b){const uid=String(b.uid||'');if(!/^[a-z0-9]{8,32}$/.
  // Only the member's own uploaded photo is accepted; no shared/default photos.
  const av=typeof b.av==='string'&&b.av.startsWith('/api/avatar?u='+uid+'&v=')&&/^\/api\/avatar\?u=[a-z0-9]{8,32}&v=[a-z0-9]{1,12}$/.test(b.av)?b.av:null;return {uid,name,av}}
 async function limit(key,max,sec){const [n,t]=await run([['INCR',key],['TTL',key]]);if(n===1||t<0)await run([['EXPIRE',key,sec]]);return n>max}
+// v33: generous send limits — bursts are normal in live chat. Over the cap the client quietly queues and retries (429 + retry/after).
+async function cap(key,max,sec){const [n,t]=await run([['INCR',key],['TTL',key]]);if(n===1||t<0)await run([['EXPIRE',key,sec]]);return n>max?Math.max(1,t>0?t:sec):0}
+const busy=after=>err(429,'Sending…',{retry:true,after:Math.min(after,5)});
+
 // Joining is a request: the member is 'pending' (read-only) until an admin approves it on /admin.
 export async function join(u,ip){if(await one('GET','ban:'+u.uid))throw err(403,'You have been removed from the Brethren community',{banned:true});
  const prev=await getUser(u.uid);
@@ -86,11 +90,10 @@ export async function send(u,b,ip){const ch=String(b.ch||'');if(!okCh(ch))throw 
  if(await one('GET','ban:'+u.uid))throw err(403,'You have been removed from the Brethren community',{banned:true});
  const ust=await getUser(u.uid);if(!ust)throw err(403,'Please join the community first');if(ust.st==='pending')throw err(403,'Your join request is waiting for approval',{pending:true});if(ust.st!=='ok')throw err(403,'Please join the community first');
  const mt=await one('TTL','mute:'+u.uid);if(mt>0)throw err(403,`You are muted for ${Math.ceil(mt/60)} more minute(s)`,{muted:mt});
- if(await limit('rlip:'+ip,20,10))throw err(429,'Slow down a little');const im=readImg(b,err);if(im&&(await limit('rlimg:'+u.uid,20,3600)||await limit('rlimgip:'+ip,40,3600)))throw err(429,'Too many photos — try again later');
+ {const a=await cap('rlip:'+ip,150,10)||await cap('rlb:'+u.uid,15,5)||await cap('rlm:'+u.uid,90,60);if(a)throw busy(a)}const im=readImg(b,err);if(im&&(await limit('rlimg:'+u.uid,20,3600)||await limit('rlimgip:'+ip,40,3600)))throw err(429,'Too many photos — try again later');
  const vo=readVoice(b,err);if(vo&&(await limit('rlau:'+u.uid,30,3600)||await limit('rlauip:'+ip,60,3600)))throw err(429,'Too many voice messages — try again later');
- const flood=await limit('rl:'+u.uid,6,10);const last=await one('GET','last:'+u.uid);await one('SET','last:'+u.uid,text.toLowerCase(),'EX',30);
- const links=(text.match(LINK)||[]).filter(l=>!OKLINK.test(l));
- const reason=flood?'flooding (too many messages)':BAD.test(text)?'inappropriate language':links.length?'outside links are not allowed':last===text.toLowerCase()&&text.length>3?'repeated message (spam)':/(.)\1{14,}/.test(text)||(text.length>30&&text===text.toUpperCase()&&/[A-Z]{20}/.test(text))?'spam / shouting':null;
+  const links=(text.match(LINK)||[]).filter(l=>!OKLINK.test(l));
+ const reason=BAD.test(text)?'inappropriate language':links.length?'outside links are not allowed':/(.)\1{39,}/.test(text)||(text.length>30&&text===text.toUpperCase()&&/[A-Z]{20}/.test(text))?'spam / shouting':null;
  let reply=null;if(b.reply&&/^[\w]{6,20}$/.test(b.reply)){const r=J(await one('HGET','c:'+ch+':m',b.reply));if(r)reply=replyOf(r)}
  const img=im&&!reason?await storeImg(im,90*86400):null;const au=vo&&!reason?await storeVoice(vo,90*86400):null;const cid=CID.test(String(b.cid||''))?b.cid:null;
  const m={id:id(),uid:u.uid,name:u.name,av:u.av,text:reason?'':text,ts:Date.now(),reply,r:{},...(img?{img}:{}),...(au?{au}:{}),...(cid?{cid}:{}),...(reason?{hidden:true,why:reason,flag:true,orig:text||'[photo]'}:{})};

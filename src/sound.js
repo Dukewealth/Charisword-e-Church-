@@ -7,6 +7,9 @@ const setBlocked=b=>{if(blocked!==b){blocked=b;emit()}};
 const st=p=>{try{return p.getPlayerState()}catch(e){return -9}};
 // A real gesture this page-load (sticky user activation) is the source of truth; the stored flag is only a hint.
 const active=()=>{const ua=navigator.userActivation;return ua?ua.hasBeenActive:unlocked};
+// v33: ask for the preferred quality (hd1080 unless Data Saver) on ready, on every PLAYING and after fullscreen changes.
+export function pushQuality(p){const q=wantQuality();for(const x of p?[p]:players){try{x.setPlaybackQuality?.(q)}catch(e){}}}
+if(typeof document!=='undefined')document.addEventListener('fullscreenchange',()=>{pushQuality();setTimeout(()=>pushQuality(),800)});
 export const isUnlocked=()=>unlocked||active();
 export function loud(p){if(getSettings().sound===false)return;try{p.unMute();p.setVolume(100)}catch(e){}}
 export function startSound(p){if(!p)return;players.add(p);const q=wantQuality();try{p.setPlaybackQuality?.(q)}catch(e){}

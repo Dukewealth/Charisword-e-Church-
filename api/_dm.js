@@ -33,7 +33,7 @@ export function makeDm({err,limit,getUser,BAD,LINK,OKLINK,clean}){
   if(await one('GET','ban:'+peer.uid))throw err(404,'Member not found');
   const bl=await blocked(me.uid,peer.uid);if(bl.iBlocked)throw err(403,'You blocked this member — unblock them to send a message');if(bl.theyBlocked)throw err(403,'You can’t message this member');
   const mt=await one('TTL','mute:'+me.uid);if(mt>0)throw err(403,`You are muted for ${Math.ceil(mt/60)} more minute(s)`,{muted:mt});
-  if(await limit('rldmip:'+ip,20,10)||await limit('rldm:'+me.uid,8,10))throw err(429,'Slow down a little');
+  {const n=await limit('rldmip:'+ip,150,10)||await limit('rldm:'+me.uid,15,5);if(n)throw err(429,'Sending…',{retry:true,after:2})}
   const known=await one('HEXISTS','dmi:'+me.uid,peer.uid);if(!known&&await limit('rldn:'+me.uid,15,3600))throw err(429,'You have started too many new conversations — try again later');
   if(text)okText(text);
   if(text){const last=await one('GET','dml:'+me.uid);await one('SET','dml:'+me.uid,text.toLowerCase(),'EX',30);if(last===text.toLowerCase()&&text.length>3)throw err(400,'Message not sent: repeated message')}
