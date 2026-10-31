@@ -156,6 +156,13 @@ A refinement of the v29 Midnight design (not a redesign): same tabs (Chats | Cha
 - **Brethren uses the full height**: the site top bar (search, bell, chat, profile) is gone on /brethren at every width; your avatar in the Brethren header opens Settings, the sidebar still navigates.
 - **Locked screen** while the player is open (`src/scrolllock.js`): body scroll lock, `overscroll-behavior:none` (no pull-to-refresh), `touch-action:none` on the player, non-passive touchmove/wheel guard. Swipes and wheel no longer close the player — only the back/close button, system back, Esc, or exit-fullscreen. The live chat list (`[data-scroll]`) still scrolls on its own.
 
+## v34.2 (1.24.0) — Phase 2: app-wide polish (Home, Services, Movies, Grow, My List, Settings, Admin)
+- Type scale: section headings 16/17px with tight tracking (15px in Grow/Library), type floor (no text under 10px) across App, Grow/Podcast, Library, Settings and Admin; low-contrast greys lifted (/30–/40 → /50–/55).
+- Tasteful glass: frosted search pill with an orange focus ring, real glass mobile tab bar (content shows through), glass service tiles (the featured one gets an orange edge instead of a blurry scale), glass Settings cards and Admin stat tiles (orange top accent, 30px tabular numbers), Admin nav active state with orange edge.
+- Motion: soft page-entrance rise on every page (no residual transform), spring lift on service tiles and video cards, gentle thumbnail zoom; reduced-motion and cw-lite fallbacks.
+- Fix: Services tiles no longer clip their title/episode line on phones (min-height instead of a fixed 84px).
+- Fullscreen frame (v34.1) untouched.
+
 ## v34.1 (1.23.1) — Sleek fullscreen frame, homepage CLS fix, Brethren Phase 1 polish
 - Fullscreen Live/Movies: the picture is always the LARGEST contain (16:9, no crop) box, centred on black, with the slim 2px orange outline sitting exactly on its edges (v26/v32 look). No more shrinking the picture or reserving gutters for controls.
 - Landscape/desktop: back + LIVE + watching are a compact glass chip cluster at the picture's top-centre (corner logos stay clear), title moves into the bottom bar; the bottom bar and action row hug the picture; everything auto-hides after 2.5s. Portrait keeps the top row in the natural letterbox band. Smooth enter animation (scale/fade, transform cleared afterwards so video stays sharp), reduced-motion and cw-lite fallbacks.
