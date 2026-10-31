@@ -7,16 +7,16 @@ export function coverSize(cw,ch,scale=1,fit='cover'){if(!cw||!ch)return null;let
 // is willing to pick 1080p even on small screens. Pointer input still maps through the transform.
 // cap (Data Saver): lay the player out at most `cap` CSS px wide and scale it up visually. YouTube's adaptive player picks
 // its resolution from the iframe's layout size, so this keeps streams around 480p without breaking adaptive streaming.
-// safe (v33.1 fullscreen logos): {T,G}. Contain only. The broadcast's corner logos must never sit under player chrome, so the
-// picture always leaves room for the top controls: a top band >= T px ('top' mode), or side gutters >= G px for the back button
-// and LIVE badge ('side' mode). If neither fits naturally (exact 16:9 screens) the picture is shrunk just enough to open a T px
-// top band. The mode and picture rect are published as a 'cw-cine' event + CSS vars on the parent for the chrome and chat.
+// safe (v34.1 fullscreen): {T}. Contain only. The picture is always the LARGEST contain box (thin frame hugs its edges).
+// mode 'top' = portrait with a natural letterbox band >= T px above the picture (chrome lives there); 'over' = no band, so the
+// chrome overlays the picture top-centre and auto-hides, never the corner logos. The mode and picture rect are published as
+// a 'cw-cine' event + CSS vars on the parent for the chrome and chat.
 let probe;function safeInsets(){try{if(!probe){probe=document.createElement('div');probe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)';document.body.appendChild(probe)}const c=getComputedStyle(probe);return {t:parseFloat(c.paddingTop)||0,l:parseFloat(c.paddingLeft)||0,r:parseFloat(c.paddingRight)||0}}catch(e){return {t:0,l:0,r:0}}}
 export default function Cover({fit='cover',scale=1,anchorY=.5,className='',style,cap=0,min=0,inset=0,safe=null,children}){const r=useRef();const [s,setS]=useState(null);
  const sT=safe?.T||0,sG=safe?.G||0;
  useLayoutEffect(()=>{const p=r.current?.parentElement;if(!p)return;const f=()=>{const b=p.getBoundingClientRect();const pw=p.clientWidth||b.width,ph=p.clientHeight||b.height;if(!(pw>8&&ph>8))return; // v34: a momentarily hidden/zero-size parent keeps the last box (no collapse → no layout shift)
    let n=coverSize(pw-2*inset,ph-2*inset,scale,fit);let mode='';if(n){n.top=Math.round((ph-n.h)*anchorY);n.left=Math.round((pw-n.w)/2);
-   if(sT&&fit==='contain'){const sa=safeInsets();if(n.top>=sT+sa.t)mode='top';else if(n.left>=sG+Math.max(sa.l,sa.r))mode='side';else{const T=sT+sa.t;const m=coverSize(pw-2*inset,ph-T-inset,scale,fit);if(m){m.top=T+Math.round((ph-T-inset-m.h)/2);m.left=Math.round((pw-m.w)/2);n=m}mode='top'}
+   if(sT&&fit==='contain'){const sa=safeInsets();mode=ph>pw&&n.top>=sT+sa.t?'top':'over'; // v34.1: always the LARGEST contain box (no shrink, no reserved gutters); 'top' = a real letterbox band exists above the picture, else chrome overlays the picture top-centre (corners stay clear)
     n.mode=mode;p.dataset.cine=mode;const H=document.documentElement;H.dataset.cine=mode;for(const e of [p,H]){e.style.setProperty('--cine-top',n.top+'px');e.style.setProperty('--cine-left',n.left+'px');e.style.setProperty('--cine-w',n.w+'px');e.style.setProperty('--cine-h',n.h+'px')}
     const d={mode,top:n.top,left:n.left,w:n.w,h:n.h,pw,ph};window.__cwCine=d;window.dispatchEvent(new CustomEvent('cw-cine',{detail:d}))}}
   setS(o=>!n?o:o&&o.w===n.w&&o.h===n.h&&o.top===n.top&&o.left===n.left?o:n)};f();

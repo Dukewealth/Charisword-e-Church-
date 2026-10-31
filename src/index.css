@@ -450,3 +450,61 @@ html[data-cine] .lc-bubbles{max-height:calc(100% - var(--lc-b) - var(--cine-top)
    and always in narrow portrait where the row stays visible */
 .lc-layer.lc-ctl{--lc-b:calc(112px + env(safe-area-inset-bottom))}
 @media (orientation:portrait) and (max-width:820px){.lc-layer{--lc-b:calc(112px + env(safe-area-inset-bottom))}}
+
+/* ===== v34 Phase 1: Brethren — tasteful glass, clearer hierarchy, calmer motion (Midnight identity, orange accent) ===== */
+.br-theme{--br-glass:color-mix(in srgb,var(--br-elev) 72%,transparent);--br-glass-2:color-mix(in srgb,var(--br-elev2) 78%,transparent);--br-hair:color-mix(in srgb,#fff 7%,transparent)}
+/* sidebar: one calm surface, a header with a clear title + live presence pill */
+.br-theme .br-side{background:linear-gradient(180deg,color-mix(in srgb,var(--br-bg2) 92%,#fff 2%),var(--br-bg2))!important}
+.br-theme .br-sidehead{letter-spacing:-.01em}
+.br-online{background:color-mix(in srgb,#34d399 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#34d399 28%,transparent)}
+.br-theme .br-search{background:var(--br-glass-2);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 0 0 1px var(--br-hair)}
+.br-theme .chat-filter:focus-visible,.wa-pill textarea:focus-visible,.wa-pill input:focus-visible,.dm-input:focus-visible,.chat-input:focus-visible{outline:none}
+.wa-pill{transition:box-shadow var(--d-fast) var(--ease-std),background-color var(--d-fast) var(--ease-std)}
+.wa-pill:focus-within{box-shadow:0 0 0 1.5px color-mix(in srgb,#ff8a1a 55%,transparent),0 6px 22px -8px rgba(255,106,0,.35)}
+/* filter chips = the same segmented language as mobile tabs */
+.br-theme .side .chip{background:var(--br-glass-2);color:color-mix(in srgb,var(--br-text) 72%,transparent);box-shadow:0 0 0 1px var(--br-hair);transition:background-color var(--d-fast) var(--ease-std),color var(--d-fast),transform var(--d-fast) var(--ease-spring)}
+.br-theme .side .chip:hover{color:var(--br-text)}
+.br-theme .side .chip:active{transform:scale(.95)}
+.br-theme .side .chip[aria-pressed=true]{background:linear-gradient(135deg,var(--br-g1),var(--br-g2));color:#2A1206;font-weight:700;box-shadow:0 4px 14px -6px rgba(255,106,0,.6)}
+/* chat rows: inset rounded rows, active row has an orange edge, no hairline clutter */
+.br-theme .side .wa-list-item{width:calc(100% - 12px);margin:1px 6px;border-radius:14px;transition:background-color var(--d-fast) var(--ease-std)}
+.br-theme .side .wa-list-item>span:last-child{border-bottom-color:transparent}
+.br-theme .side .wa-list-item[class*="bg-white/[.08]"]{background:var(--br-glass-2);box-shadow:inset 3px 0 0 #ff7a1a,0 0 0 1px var(--br-hair)}
+.br-theme .side .wa-list-item:hover{background:color-mix(in srgb,var(--br-elev) 60%,transparent)}
+/* conversation header: frosted glass over the wallpaper */
+.br-theme .wa-head{background:color-mix(in srgb,var(--br-bg2) 70%,transparent)!important;-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);border-bottom-color:var(--br-hair)!important;position:relative;z-index:3}
+/* bubbles: softer depth, refined tails; new messages rise in */
+.br-theme .wa-b{box-shadow:0 1px 1px rgba(0,0,0,.18),0 6px 16px -10px rgba(0,0,0,.5)}
+.br-theme .wa-out{box-shadow:0 1px 1px rgba(0,0,0,.18),0 8px 20px -12px rgba(255,106,0,.55)}
+.br-theme .msg:last-child .wa-b,.br-theme .dm-msg:last-child .wa-b{animation:cw-rise var(--d-med) var(--ease-out) both}
+/* composer: floating glass pill */
+.br-theme .wa-composer{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--br-bg) 70%,transparent) 40%)}
+.br-theme .wa-pill{background:var(--br-glass-2)!important;-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 0 0 1px var(--br-hair)}
+.br-theme .wa-pill:focus-within{box-shadow:0 0 0 1.5px color-mix(in srgb,#ff8a1a 55%,transparent),0 6px 22px -8px rgba(255,106,0,.35)}
+/* members panel: glass column, legible section labels */
+.br-theme .members{background:color-mix(in srgb,var(--br-bg2) 88%,transparent)!important;border-left-color:var(--br-hair)!important}
+.br-theme .members .sticky{background:color-mix(in srgb,var(--br-bg2) 85%,transparent)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font-weight:600;letter-spacing:.08em}
+/* status strip */
+.br-theme .status-row{border-bottom-color:var(--br-hair)}
+/* glass fallbacks: low-end devices and browsers without backdrop-filter get solid surfaces */
+html.cw-lite .br-theme .wa-head,html.cw-lite .br-theme .wa-pill,html.cw-lite .br-theme .members .sticky{-webkit-backdrop-filter:none;backdrop-filter:none}
+html.cw-lite .br-theme .wa-head{background:var(--br-bg2)!important}html.cw-lite .br-theme .wa-pill{background:var(--br-elev2)!important}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.br-theme .wa-head{background:var(--br-bg2)!important}.br-theme .wa-pill{background:var(--br-elev2)!important}}
+@media (prefers-reduced-motion:reduce){.br-theme .msg:last-child .wa-b,.br-theme .dm-msg:last-child .wa-b{animation:none}.br-theme .side .chip:active{transform:none}}
+
+/* ===== v34.1: sleek fullscreen — largest contain picture, thin orange frame on its edges, glass top-centre chips ===== */
+.cine-box{box-shadow:0 0 0 2px #ff6a00,0 0 18px rgba(255,106,0,.22);border-radius:2px;animation:cine-in .42s var(--ease-out) backwards}
+@keyframes cine-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.curtain[data-mode=overlay] .lv-stage{animation:cine-bg .3s var(--ease-std) both}@keyframes cine-bg{from{background:rgba(0,0,0,0)}to{background:#000}}
+.fs-topglow{height:120px;background:radial-gradient(ellipse 34% 100% at 50% 0,rgba(0,0,0,.55),rgba(0,0,0,0) 100%);opacity:0;transition:opacity var(--d-slow) var(--ease-std)}
+.fs-topglow.on{opacity:1}
+.fs-topc{z-index:6;transform:translate(-50%,-8px);opacity:0;pointer-events:none;transition:opacity var(--d-slow) var(--ease-std),transform var(--d-slow) var(--ease-spring)}
+.fs-topc.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.fs-chip{display:inline-flex;align-items:center;border-radius:999px;font-size:12.5px;font-weight:600;color:#fff;white-space:nowrap;
+ background:rgba(18,18,20,.5);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(255,255,255,.1),0 6px 18px -8px rgba(0,0,0,.6);transition:background-color var(--d-fast),transform var(--d-fast) var(--ease-spring)}
+button.fs-chip:hover{background:rgba(40,40,44,.65)}button.fs-chip:active{transform:scale(.94)}
+.fs-chip.fs-live{letter-spacing:.04em;font-weight:700}
+html.cw-lite .fs-chip{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(18,18,20,.82)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.fs-chip{background:rgba(18,18,20,.82)}}
+@media (prefers-reduced-motion:reduce){.cine-box,.curtain[data-mode=overlay] .lv-stage{animation:none}.fs-topc{transition:opacity .01s}.fs-topc,.fs-topc.on{transform:translate(-50%,0)}}
