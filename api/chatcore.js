@@ -4,6 +4,8 @@ import {channels,READONLY,archived} from './_channels.js';
 // v29: channel list lives in _channels.js (env-overridable). Archived channels keep their KV data but are hidden + closed.
 export const CHANNELS=channels();
 const RO=READONLY;const IDS=new Set(CHANNELS.map(c=>c[0]));const ARCH=new Set(archived());
+// Live-stream chat rooms: 'live-<YouTube videoId>' — same storage, moderation and rate limits as channels; keys expire after 7 days.
+export const LIVECH=/^live-[\w-]{11}$/;const okCh=ch=>IDS.has(ch)||LIVECH.test(ch);
 const badCh=ch=>err(ARCH.has(ch)?404:400,ARCH.has(ch)?'This channel has been archived':'bad channel',ARCH.has(ch)?{archived:true}:undefined);
 export const BOT={uid:'bot',name:'Charisword Bot',bot:true};
 const RULES=['Honour God and one another — speak with love (Eph 4:29).','No profanity, insults or hate.','No spam, flooding or repeated messages.','No outside links except YouTube / Charisword.','Keep prayer requests respectful and confidential.','Repeated violations lead to a temporary mute.'];
@@ -13,7 +15,7 @@ const LINK=/(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|org|io|xyz|ru|ly|me|co|inf
 const MAXK=2000;const ent=t=>String(t||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f]/g,c=>c==='\n'?'\n':'').trim(); // eslint-disable-line no-control-regex -- strips control chars from user text
 const err=(code,msg,extra)=>{const e=new Error(msg);e.code=code;e.extra=extra;return e};
-async function put(ch,m){const k='c:'+ch;await run([['RPUSH',k+':ids',m.id],['LTRIM',k+':ids',-MAXK,-1],['HSET',k+':m',m.id,JSON.stringify(m)],['INCR',k+':v'],['INCR','gv'],['INCR',dayKey()],['EXPIRE',dayKey(),172800]]);return m}
+async function put(ch,m){const k='c:'+ch;const lv=LIVECH.test(ch);await run([['RPUSH',k+':ids',m.id],['LTRIM',k+':ids',-MAXK,-1],['HSET',k+':m',m.id,JSON.stringify(m)],['INCR',k+':v'],...(lv?[['EXPIRE',k+':ids',604800],['EXPIRE',k+':m',604800],['EXPIRE',k+':v',604800]]:[['INCR','gv']]),['INCR',dayKey()],['EXPIRE',dayKey(),172800]]);return m}
 export const dayKey=()=>'day:'+new Date().toISOString().slice(0,10);
 export const pub=m=>{const {orig,...o}=m;return o.hidden?{...o,text:'',img:null,au:null}:o.gone?{...o,text:'',img:null,au:null,reply:null}:o}; // eslint-disable-line no-unused-vars
 export {put,id as newId,err};
@@ -22,12 +24,12 @@ export async function pins(ch){const ids=await one('LRANGE','pin:'+ch,0,-1);if(!
 const botSay=(ch,text,extra={})=>put(ch,{id:id(),uid:'bot',name:BOT.name,bot:true,text,ts:Date.now(),...extra});
 // Typing indicators: short-lived hash per conversation (uid -> {n:name,t:ts}); entries older than 6 s are ignored.
 export async function typingOf(k){const all=await one('HGETALL',k);const now=Date.now();const out=[];for(let i=0;i<all.length;i+=2){const t=J(all[i+1]);if(t&&now-t.t<6000)out.push({uid:all[i],name:t.n})}return out.slice(0,5)}
-export async function state(ch,v){if(!IDS.has(ch))throw badCh(ch);const k='c:'+ch;const [cv,gv]=await run([['GET',k+':v'],['GET','gv']]);const typing=await typingOf('typ:c:'+ch);
+export async function state(ch,v){if(!okCh(ch))throw badCh(ch);const k='c:'+ch;const [cv,gv]=await run([['GET',k+':v'],['GET','gv']]);const typing=await typingOf('typ:c:'+ch);
  if(v!=null&&String(v)===String(cv??0))return {same:true,v:+(cv||0),gv:+(gv||0),typing};
  const [ids,total]=await run([['LRANGE',k+':ids',-100,-1],['LLEN',k+':ids']]);let ms=[];if(ids.length){const raw=await one('HMGET',k+':m',...ids);ms=raw.filter(Boolean).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean)}
  ms=ms.map(pub);
  return {v:+(cv||0),gv:+(gv||0),messages:ms,mine:[],more:total>ids.length,pinned:PINNED[ch]||null,pins:await pins(ch),typing}}
-export async function older(ch,before){if(!IDS.has(ch))throw badCh(ch);const k='c:'+ch;const all=await one('LRANGE',k+':ids',0,-1);const i=all.indexOf(String(before));if(i<=0)return {messages:[],more:false};
+export async function older(ch,before){if(!okCh(ch))throw badCh(ch);const k='c:'+ch;const all=await one('LRANGE',k+':ids',0,-1);const i=all.indexOf(String(before));if(i<=0)return {messages:[],more:false};
  const ids=all.slice(Math.max(0,i-50),i);const raw=await one('HMGET',k+':m',...ids);const ms=raw.filter(Boolean).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean).map(pub);return {messages:ms,more:i-50>0}}
 // Members: status + presence. Only approved members appear in presence lists.
 export async function getUser(uid){const r=await one('HGET','users',uid);if(!r)return null;let u={};try{u=JSON.parse(r)}catch(e){return null}if(u.st==='new')u.st='pending';return u}
@@ -78,7 +80,8 @@ async function answer(cmd){const c=cmd.toLowerCase();
  return null}
 function faq(t){const s=t.toLowerCase();if(!/\?|^(bot|hey bot)/.test(s))return null;
  if(/\b(live|streaming|stream)\b/.test(s))return '/live';if(/\b(when|time|schedule|next service)\b/.test(s))return '/schedule';if(/\b(services?|programs?)\b/.test(s))return '/services';if(/\b(rules?)\b/.test(s))return '/rules';return null}
-export async function send(u,b,ip){const ch=String(b.ch||'');if(!IDS.has(ch))throw badCh(ch);if(RO.has(ch))throw err(403,'#announcements is read-only');
+export async function send(u,b,ip){const ch=String(b.ch||'');if(!okCh(ch))throw badCh(ch);if(RO.has(ch))throw err(403,'#announcements is read-only');
+ const lvc=LIVECH.test(ch);if(lvc){if((b.img!=null&&b.img!=='')||(b.au!=null&&b.au!==''))throw err(400,'Live chat is text only');const l=await fetchLive().catch(()=>null);if(!l?.live||'live-'+l.videoId!==ch)throw err(403,'Live chat is closed — this stream is not live',{closed:true})}
  if(b.text!=null&&typeof b.text!=='string')throw err(400,'bad text');const raw=String(b.text||'');if(raw.length>1000)throw err(400,'Message too long (max 1000 characters)');let text=clean(raw);const hasImg=b.img!=null&&b.img!=='';const hasAu=b.au!=null&&b.au!=='';if(!text&&!hasImg&&!hasAu)throw err(400,'Empty message');if(hasImg&&hasAu)throw err(400,'Send the photo and the voice message separately');
  if(await one('GET','ban:'+u.uid))throw err(403,'You have been removed from the Brethren community',{banned:true});
  const ust=await getUser(u.uid);if(!ust)throw err(403,'Please join the community first');if(ust.st==='pending')throw err(403,'Your join request is waiting for approval',{pending:true});if(ust.st!=='ok')throw err(403,'Please join the community first');
@@ -93,9 +96,9 @@ export async function send(u,b,ip){const ch=String(b.ch||'');if(!IDS.has(ch))thr
  const m={id:id(),uid:u.uid,name:u.name,av:u.av,text:reason?'':text,ts:Date.now(),reply,r:{},...(img?{img}:{}),...(au?{au}:{}),...(cid?{cid}:{}),...(reason?{hidden:true,why:reason,flag:true,orig:text||'[photo]'}:{})};
   await put(ch,m);
  if(reason)return {message:m,mod:await strike(u,reason,ch)};
- const cmd=!text?null:text.startsWith('/')?text.split(/\s/)[0]:faq(text);if(cmd){const a=await answer(cmd,u,ch);if(a)await botSay(ch,a,{reply:{id:m.id,name:u.name,text:text.slice(0,120)}});else if(text.startsWith('/'))await botSay(ch,`I don't know ${cmd}. Type /help.`)}
+ const cmd=!text?null:text.startsWith('/')?text.split(/\s/)[0]:lvc?null:faq(text);if(cmd){const a=await answer(cmd,u,ch);if(a)await botSay(ch,a,{reply:{id:m.id,name:u.name,text:text.slice(0,120)}});else if(text.startsWith('/'))await botSay(ch,`I don't know ${cmd}. Type /help.`)}
  return {message:m}}
-const chOf=b=>{const ch=String(b.ch||'');if(!IDS.has(ch))throw badCh(ch);return ch};
+const chOf=b=>{const ch=String(b.ch||'');if(!okCh(ch))throw badCh(ch);return ch};
 const mutedCheck=async u=>{const mt=await one('TTL','mute:'+u.uid);if(mt>0)throw err(403,`You are muted for ${Math.ceil(mt/60)} more minute(s)`,{muted:mt})};
 const save=(ch,m)=>run([['HSET','c:'+ch+':m',m.id,JSON.stringify(m)],['INCR','c:'+ch+':v'],['INCR','gv']]);
 export async function react(u,b,ip){if((await getUser(u.uid))?.st!=='ok')throw err(403,'Only approved members can react');const ch=chOf(b);if(await limit('rli:'+ip,60,10))throw err(429,'Slow down');if(await limit('rlr:'+u.uid,30,10))throw err(429,'Slow down');

@@ -116,6 +116,19 @@ After a new deploy, installed PWAs may need **New update available · Refresh** 
 - **Launch:** only the logo intro shows — black manifest background/theme, black iOS startup images, inline `#boot` matching the intro's first frame. (Android still shows its OS icon splash briefly, now on black.)
 - Nav (mobile): Live · Services · Grow · Brethren · Movies.
 
+## v32 (1.21.0) — Live player, live chat, viewer count, quality
+
+- **Player:** the live stream opens in the same immersive player as Movies (slim 2px orange frame, controls auto-hide after 2.5 s, fullscreen on play, landscape lock on phones).
+- **Live chat** (`src/LiveChat.jsx`, room `live-<videoId>` in the app's own KV chat — same sanitising and rate limits as Brethren, text + emoji only, rooms expire after 7 days). It never covers the video: below the player in phone portrait, a side panel on desktop/landscape, and an optional translucent overlay (toggle in the chat header) that can be hidden; a chat button in the player brings it back. Quick reactions 🙏🔥❤️🙌👏😭 float up for everyone. Sending needs a joined Brethren member and is refused by the server unless that video is live right now (`403 closed`). YouTube's own chat is not embedded.
+- **Viewers:** "N watching" from YouTube `liveStreamingDetails.concurrentViewers`, polled from `/api/live` every 45 s while visible (server cache 60 s + CDN 60 s, no extra quota).
+- **Quality:** the player asks for `hd1080` (or the Settings choice) via `vq` + `setPlaybackQuality`; YouTube treats these as hints and mostly picks quality from the player's size and the connection (adaptive streaming kept). **Data Saver** (Settings → Playback, default off) lays the player out at ≤ 854 px and scales it up, which caps Live and Movies at about 480p.
+
+## v31.3 — live status without API quota
+- `/api/live` reads the channel's /live page first (quota-free: current video ID, `isLive`, "N watching now"); the Data API (2 units, no search.list) is only a fallback; the last confirmed live video is kept in KV for 6 h and shown while it can't be re-verified (unless the page shows it ended). Result shared via KV for 150 s + CDN `s-maxage=120`.
+
+## v31b — Brethren nav badge
+- Brethren icon aligned with the other nav items (collapsed sidebar too); unread count is a pill anchored at the icon's top-right (99+ cap, ring matching the bar, pop animation, dot when the sidebar is collapsed, aria label "Brethren, N unread messages"); same on tablet rail and mobile tab bar.
+
 ## v31 (1.20.0) — Brethren polish
 
 A refinement of the v29 Midnight design (not a redesign): same tabs (Chats | Channels | Calls), same navigation and features.

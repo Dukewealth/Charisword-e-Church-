@@ -1,4 +1,4 @@
-import {FLAGS} from './flags.js';import {useMyList,toggleList} from './mylist.js';import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';import {mainTitle} from './titles.js';import {startSound,forget,useBlocked,loud,isUnlocked} from './sound.js';
+import {FLAGS} from './flags.js';import {useMyList,toggleList} from './mylist.js';import {useState,useRef,useEffect,Component} from 'react';import Cover from './Cover.jsx';import {mainTitle} from './titles.js';import {startSound,forget,useBlocked,loud,isUnlocked} from './sound.js';import LiveChat,{useViewers,Watching} from './LiveChat.jsx';import {saverCap,wantQuality} from './settings.js';
 let apiP=null;
 export function loadAPI(){if(window.YT?.Player)return Promise.resolve();if(apiP)return apiP;
  apiP=new Promise((res,rej)=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{try{prev&&prev()}catch(e){}res()};
@@ -7,9 +7,13 @@ export function loadAPI(){if(window.YT?.Player)return Promise.resolve();if(apiP)
  return apiP}
 export class FrameBoundary extends Component{state={err:false};static getDerivedStateFromError(){return{err:true}}componentDidCatch(e){console.error('Frame crashed',e);this.props.onError?.()}render(){return this.state.err?null:this.props.children}}
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-const src=(id,live,c)=>`https://www.youtube.com/embed/${id}?autoplay=1&mute=0&playsinline=1&controls=${c?1:0}&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${live?'':''}`;
+const src=(id,live,c)=>`https://www.youtube.com/embed/${id}?autoplay=1&mute=0&playsinline=1&controls=${c?1:0}&rel=0&modestbranding=1&enablejsapi=1&vq=${wantQuality()}&origin=${encodeURIComponent(location.origin)}`;
+const PORT='(orientation: portrait) and (max-width: 767px)';const LCK='cw-lc-mode';
+function usePortrait(){const [m,setM]=useState(()=>matchMedia(PORT).matches);useEffect(()=>{const q=matchMedia(PORT);const f=()=>setM(q.matches);q.addEventListener('change',f);return()=>q.removeEventListener('change',f)},[]);return m}
 export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onDone=()=>{},onFail,expose=false}){
  const [pos,setPos]=useState(mode==='overlay'?'up':'down');const [playing,setPlaying]=useState(false);const [needTap,setNeedTap]=useState(false);const [interactive,setInteractive]=useState(false);const [ever,setEver]=useState(false);const [mask,setMask]=useState(true);
+ const chatOn=live&&mode==='overlay'&&!!videoId;const portrait=usePortrait();const [cmode,setCmode0]=useState(()=>{try{return localStorage.getItem(LCK)||'dock'}catch(e){return 'dock'}});const setCmode=m=>{setCmode0(m);try{localStorage.setItem(LCK,m)}catch(e){}};
+ const lcm=!chatOn?'none':cmode==='off'?'off':portrait?'below':cmode;const viewers=useViewers(live&&mode==='overlay');const cap=mode==='overlay'?saverCap():0;
  const ifr=useRef();const bufAt=useRef(0);const errN=useRef(0);const pl=useRef();const lifted=useRef(false);const poll=useRef();const prog=useRef({t:-1,at:0,max:0,ok:false});const failed=useRef(false);
  const fail=why=>{if(failed.current||lifted.current||!onFail)return false;failed.current=true;window.__ytFail=why;onFail(why);return true};
  const lift=()=>{if(lifted.current)return;lifted.current=true;clearInterval(poll.current);setPos('up');onLift();setTimeout(()=>{try{pl.current?.stopVideo?.()}catch(e){}onDone()},RM()?350:1500)};
@@ -21,7 +25,7 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
   const startDog=setTimeout(()=>{if(!dead&&live&&!prog.current.ok&&!document.hidden)fail('live-no-start')},6000);
   loadAPI().then(()=>{if(dead||!ifr.current)return;pl.current=new window.YT.Player(ifr.current,{events:{
    onReady:e=>{startSound(e.target);if(expose)window.__yt=e.target;else window.__yto=e.target},
-   onStateChange:e=>{bufAt.current=e.data===3?(bufAt.current||Date.now()):0;if(e.data===1){errN.current=0;prog.current.ok=true}const on=e.data===1;if(on&&isUnlocked())loud(e.target);setPlaying(on);if(on){setNeedTap(false);setEver(true)}
+   onStateChange:e=>{bufAt.current=e.data===3?(bufAt.current||Date.now()):0;if(e.data===1){errN.current=0;prog.current.ok=true}const on=e.data===1;if(on&&isUnlocked())loud(e.target);if(on&&!prog.current.q){prog.current.q=1;try{e.target.setPlaybackQuality?.(wantQuality())}catch(x){}}setPlaying(on);if(on){setNeedTap(false);setEver(true)}
     if(on&&!live&&mode==='intro'&&!poll.current)poll.current=setInterval(()=>{try{const p=e.target,d=p.getDuration(),t=p.getCurrentTime(),P=prog.current;
       if(t>P.t-0.01&&t-P.max<3)P.max=Math.max(P.max,t);P.t=t;
       if(d>5&&t>=d-0.5&&P.max>=d-1.5)lift()}catch(x){}},150);
@@ -44,17 +48,20 @@ export default function Frame({videoId,live=false,mode='intro',onLift=()=>{},onD
  const tapPlay=()=>{try{pl.current?.playVideo?.()}catch(e){}setInteractive(true);setNeedTap(false);setTimeout(()=>{if(!pl.current?.getPlayerState||pl.current.getPlayerState()!==1)setNeedTap(true)},2500)};
  return <div className={`curtain grad fixed inset-0 z-[60] h-[100dvh] w-screen ${pos==='up'?'curtain-up':''}`} data-mode={mode} style={mode==='overlay'?undefined:{padding:'calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-top)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-right)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-bottom)) calc(clamp(8px,1.4vw,20px) + env(safe-area-inset-left))'}}>
   <div className="h-full w-full">
-  <div className={`frame-inner relative h-full w-full overflow-hidden bg-ink ${mode==='overlay'?'':'rounded-[clamp(14px,1.9vw,24px)]'}`} style={{containerType:'size'}}>
+  <div className={`frame-inner relative h-full w-full overflow-hidden bg-ink ${mode==='overlay'?'':'rounded-[clamp(14px,1.9vw,24px)]'} ${chatOn?'lv-wrap lv-'+lcm:''}`}>
+  <div className={`lv-stage min-w-0 min-h-0 ${chatOn?'relative':'absolute inset-0'}`} style={{containerType:'size'}}>
    {!playing&&<div className="absolute inset-0 grid place-items-center"><span className="w-10 h-10 rounded-full border-2 border-brand/30 border-t-brand animate-spin"/></div>}
-   {videoId&&<Cover fit={mode==='overlay'?'smart':'cover'} scale={mode==='overlay'?1.18:1} style={interactive&&mode!=='overlay'?{pointerEvents:'auto'}:undefined}><iframe key={videoId} ref={ifr} src={src(videoId,live,false)} title="Charisword e-Church" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="w-full h-full border-0"/></Cover>}
+   {videoId&&<Cover cap={cap} fit={mode==='overlay'?'smart':'cover'} scale={mode==='overlay'?1.18:1} style={interactive&&mode!=='overlay'?{pointerEvents:'auto'}:undefined}><iframe key={videoId} ref={ifr} src={src(videoId,live,false)} title="Charisword e-Church" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="w-full h-full border-0"/></Cover>}
    {videoId&&<div aria-hidden="true" className={`frame-mask pointer-events-none absolute inset-x-0 top-0 h-[22%] bg-gradient-to-b from-black via-black/70 to-transparent transition-opacity duration-1000 ${mask?'opacity-100':'opacity-0'}`}/>}
    {videoId&&!ever&&<div className="frame-poster absolute inset-0 grid place-items-center bg-ink"><img src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`} alt="" className="absolute inset-0 w-full h-full object-cover scale-[1.34] opacity-60"/>{!needTap&&<span className="relative w-10 h-10 rounded-full border-2 border-brand/30 border-t-brand animate-spin"/>}</div>}
    {needTap&&!playing&&pos==='down'&&<button onClick={tapPlay} className="tap-play absolute inset-0 grid place-items-center bg-black/40"><span className="flex flex-col items-center gap-3"><span className="grad w-20 h-20 rounded-full grid place-items-center text-black text-3xl shadow-[0_0_40px_rgba(255,106,0,.6)]">▶</span><span className="text-xs tracking-widest uppercase text-white/80">Tap to play</span></span></button>}
    {live&&mode!=='overlay'&&<span className="live-badge absolute top-4 right-4 flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full grad text-black shadow-lg"><span className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-black animate-ping"/><span className="relative w-2 h-2 rounded-full bg-black"/></span>LIVE</span>}
    {videoId&&mode!=='overlay'&&<FrameList id={videoId} live={live}/>}
-   {mode==='overlay'&&<Chrome pl={pl} playing={playing} live={live} onBack={lift}/>}
+   {mode==='overlay'&&<Chrome pl={pl} playing={playing} live={live} onBack={lift} viewers={viewers} chat={chatOn?{off:lcm==='off',open:()=>setCmode('dock')}:null}/>}
    {mode!=='overlay'&&<button onClick={lift} aria-label="continue" className="chev absolute bottom-3 left-1/2 -translate-x-1/2 w-10 h-10 grid place-items-center text-white/80 hover:text-white drop-shadow"><svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M6 15l6-6 6 6"/></svg></button>}
    {pos==='down'&&<SoundPill className={mode==='overlay'?'absolute bottom-16 right-4':undefined}/>}
+  </div>
+  {chatOn&&lcm!=='off'&&<LiveChat videoId={videoId} mode={lcm} setMode={setCmode} viewers={viewers} onJoin={()=>{lift();window.dispatchEvent(new CustomEvent('cw-nav',{detail:'Brethren'}))}}/>}
   </div></div></div>}
 
 export function SoundPill({className='absolute bottom-4 right-4'}){const b=useBlocked();if(!b)return null;return <button aria-label="tap for sound" className={`sound-pill ${className} z-[5] flex items-center gap-2 h-10 px-4 rounded-full grad text-black text-[12px] font-semibold shadow-[0_0_24px_rgba(255,106,0,.55)] animate-pulse hover:brightness-110`}><svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6"/></svg>Tap for sound</button>}
@@ -64,7 +71,7 @@ const fmtT=t=>{t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.
 const Ic=({d,c='w-[22px] h-[22px]',f})=><svg viewBox="0 0 24 24" className={c} fill={f?'currentColor':'none'} stroke={f?'none':'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>;
 const PLAYI='M7 5v14l12-7z',PAUSEI='M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',BACK='M15 18l-6-6 6-6',R10='M12 5a7 7 0 1 1-7 7M12 5V2l4 3-4 3',L10='M12 5a7 7 0 1 0 7 7M12 5V2L8 5l4 3',VOL='M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7',MUTE='M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6',FS='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',FSX='M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
 // Netflix-style overlay chrome: thin top gradient (back + title), slim bottom bar with 3px scrub line; auto-hides after 2.5s idle (cursor too).
-function Chrome({pl,playing,live,onBack}){const [show,setShow]=useState(true);const [t,setT]=useState({c:0,d:0,b:0});const [muted,setMuted]=useState(false);const [title,setTitle]=useState('');const [fs,setFs]=useState(!!document.fullscreenElement);const [drag,setDrag]=useState(null);const hide=useRef();const bar=useRef();
+function Chrome({pl,playing,live,onBack,viewers,chat}){const [show,setShow]=useState(true);const [t,setT]=useState({c:0,d:0,b:0});const [muted,setMuted]=useState(false);const [title,setTitle]=useState('');const [fs,setFs]=useState(!!document.fullscreenElement);const [drag,setDrag]=useState(null);const hide=useRef();const bar=useRef();
  const poke=()=>{setShow(true);clearTimeout(hide.current);hide.current=setTimeout(()=>setShow(false),2500)};
  useEffect(()=>{poke();const i=setInterval(()=>{const p=pl.current;if(!p?.getCurrentTime)return;try{setT({c:p.getCurrentTime(),d:p.getDuration(),b:p.getVideoLoadedFraction?.()||0});setMuted(p.isMuted());const n=p.getVideoData?.().title;n&&setTitle(n)}catch(e){}},250);
   const f=()=>setFs(!!document.fullscreenElement);document.addEventListener('fullscreenchange',f);
@@ -84,7 +91,7 @@ function Chrome({pl,playing,live,onBack}){const [show,setShow]=useState(true);co
   <div className={`absolute top-0 inset-x-0 flex items-center gap-2 px-3 pt-2 transition-opacity duration-500 ${vis?'opacity-100':'opacity-0 pointer-events-none'}`} style={{paddingTop:'calc(8px + env(safe-area-inset-top))',paddingLeft:'calc(12px + env(safe-area-inset-left))',paddingRight:'calc(12px + env(safe-area-inset-right))'}}>
    <button onClick={onBack} aria-label="close" className="fs-back w-9 h-9 grid place-items-center rounded-full text-white/90 hover:text-white hover:bg-white/10"><Ic d={BACK} c="w-6 h-6"/></button>
    <div className="min-w-0 text-[13px] font-medium text-white/90 truncate" title={title}>{mainTitle(title)}</div>
-   {live&&<span className="ml-auto flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded bg-[#e50914]"><span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"/>LIVE</span>}</div>
+   {live&&<span className="ml-auto flex items-center gap-2"><Watching n={viewers} className="fs-watch text-[11.5px] text-white/85 drop-shadow"/><span className="flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded bg-[#e50914]"><span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"/>LIVE</span></span>}</div>
   <div className={`fs-bar absolute inset-x-0 bottom-0 transition-opacity duration-500 ${vis?'opacity-100':'opacity-0 pointer-events-none'}`} style={{paddingBottom:'calc(6px + env(safe-area-inset-bottom))',paddingLeft:'calc(14px + env(safe-area-inset-left))',paddingRight:'calc(14px + env(safe-area-inset-right))'}}>
    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/80 to-transparent -z-10"/>
    {!live&&<div ref={bar} role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(t.d)} aria-valuenow={Math.round(frac*t.d)} tabIndex={0} onPointerDown={down} onPointerMove={move} onPointerUp={up} className="fs-scrub group relative h-4 flex items-center cursor-pointer touch-none">
@@ -95,4 +102,5 @@ function Chrome({pl,playing,live,onBack}){const [show,setShow]=useState(true);co
     {!live&&<><button onClick={()=>skip(-10)} aria-label="Back 10 seconds" className="w-9 h-9 grid place-items-center hover:scale-110 transition"><Ic d={L10}/></button><button onClick={()=>skip(10)} aria-label="Forward 10 seconds" className="w-9 h-9 grid place-items-center hover:scale-110 transition"><Ic d={R10}/></button></>}
     <button onClick={mute} aria-label={muted?'Unmute':'Mute'} className="w-9 h-9 grid place-items-center hover:scale-110 transition"><Ic d={muted?MUTE:VOL}/></button>
     <span className="ml-1 text-[11.5px] tabular-nums text-white/75">{live?'Live':`${fmtT(frac*t.d)} / ${fmtT(t.d)}`}</span>
-    <button onClick={fsT} aria-label={fs?'Exit full screen':'Full screen'} className="ml-auto w-9 h-9 grid place-items-center hover:scale-110 transition"><Ic d={fs?FSX:FS}/></button></div></div></div>}
+    {chat?.off&&<button onClick={()=>{chat.open();poke()}} aria-label="Show live chat" title="Live chat" className="fs-chat ml-auto w-9 h-9 grid place-items-center hover:scale-110 transition"><Ic d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></button>}
+    <button onClick={fsT} aria-label={fs?'Exit full screen':'Full screen'} className={`${chat?.off?'':'ml-auto '}w-9 h-9 grid place-items-center hover:scale-110 transition`}><Ic d={fs?FSX:FS}/></button></div></div></div>}

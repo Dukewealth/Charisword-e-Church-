@@ -1,5 +1,5 @@
 // Global sound policy: always try unmuted; fall back to muted only if the browser blocks, then unmute on first gesture.
-import {useEffect,useState} from 'react';import {getSettings} from './settings.js';
+import {useEffect,useState} from 'react';import {getSettings,wantQuality} from './settings.js';
 const K='cw-sound';let unlocked=false;try{unlocked=sessionStorage.getItem(K)==='1'}catch(e){}try{localStorage.setItem(K+'-pref','on')}catch(e){}
 const players=new Set();const subs=new Set();let blocked=false;
 const emit=()=>subs.forEach(f=>{try{f()}catch(e){}});
@@ -9,7 +9,7 @@ const st=p=>{try{return p.getPlayerState()}catch(e){return -9}};
 const active=()=>{const ua=navigator.userActivation;return ua?ua.hasBeenActive:unlocked};
 export const isUnlocked=()=>unlocked||active();
 export function loud(p){if(getSettings().sound===false)return;try{p.unMute();p.setVolume(100)}catch(e){}}
-export function startSound(p){if(!p)return;players.add(p);const q=getSettings().quality;if(q&&q!=='auto')try{p.setPlaybackQuality(q)}catch(e){}
+export function startSound(p){if(!p)return;players.add(p);const q=wantQuality();try{p.setPlaybackQuality?.(q)}catch(e){}
  if(getSettings().sound===false){try{p.mute();p.playVideo()}catch(e){}return}
  loud(p);try{p.playVideo()}catch(e){}
  if(active())return;
